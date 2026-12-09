@@ -18,6 +18,97 @@ import { IA05Service } from "../ia-05/ia-05.service";
 import { AK05Service } from "../ak-05/ak-05.service";
 import { AK03Service } from "../ak-03/ak-03.service";
 import { IAO2Service } from "../ia-02/ia-02.service";
+import { db } from "../../../config/drizzle";
+import { result as resultTable, assessmentSchedule } from "../../../../drizzle/schema";
+import { eq } from "drizzle-orm";
+
+export interface PdfDateOptions {
+    date?: string;
+    start_date?: string;
+    end_date?: string;
+}
+
+interface ResolvedPdfDates {
+    docDate: Date | null;
+    signDate: Date | null;
+    startDate: Date | null;
+    endDate: Date | null;
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+function parseDateOverride(dateStr?: string): Date | null {
+    if (!dateStr) return null;
+    const parsed = new Date(`${dateStr}T12:00:00+07:00`);
+    return isNaN(parsed.getTime()) ? null : parsed;
+}
+
+function toValidDate(value: unknown): Date | null {
+    if (!value) return null;
+    const d = value instanceof Date ? value : new Date(value as string | number);
+    return isNaN(d.getTime()) ? null : d;
+}
+
+function subtractDays(date: Date | null, daysCount: number): Date | null {
+    if (!date) return null;
+    return new Date(date.getTime() - daysCount * DAY_MS);
+}
+
+function formatDayAndDate(date: Date | null): string {
+    if (!date) return "-";
+    return `${formatDay(date)}, ${formatDate(date)}`;
+}
+
+async function resolvePdfDates(
+    resultId: number,
+    options: PdfDateOptions | undefined,
+    source: {
+        schedule?: { start_date?: unknown; end_date?: unknown } | null;
+        created_at?: unknown;
+        updated_at?: unknown;
+    },
+    isPreAssessment = false
+): Promise<ResolvedPdfDates> {
+    let scheduleStart = toValidDate(source?.schedule?.start_date);
+    let scheduleEnd = toValidDate(source?.schedule?.end_date);
+
+    if (!scheduleStart || !scheduleEnd) {
+        const resultRow = await db.query.result.findFirst({
+            where: eq(resultTable.id, resultId),
+            columns: { schedule_id: true },
+        });
+        if (resultRow?.schedule_id) {
+            const sched = await db.query.assessmentSchedule.findFirst({
+                where: eq(assessmentSchedule.id, resultRow.schedule_id),
+                columns: { start_date: true, end_date: true },
+            });
+            scheduleStart = scheduleStart ?? toValidDate(sched?.start_date);
+            scheduleEnd = scheduleEnd ?? toValidDate(sched?.end_date);
+        }
+    }
+
+    const fallbackStart = toValidDate(source?.created_at);
+    const fallbackEnd = toValidDate(source?.updated_at) ?? fallbackStart;
+
+    const customDate = parseDateOverride(options?.date);
+    const customStart = parseDateOverride(options?.start_date);
+    const customEnd = parseDateOverride(options?.end_date);
+
+    if (isPreAssessment) {
+        const startDate = customStart ?? scheduleStart ?? fallbackStart;
+        const endDate = customEnd ?? scheduleEnd ?? startDate ?? fallbackEnd;
+        const preDefault = subtractDays(startDate, 1) ?? fallbackStart;
+        const docDate = customDate ?? preDefault;
+        const signDate = customDate ?? preDefault;
+        return { docDate, signDate, startDate, endDate };
+    }
+
+    const startDate = customStart ?? customDate ?? scheduleStart ?? fallbackStart;
+    const endDate = customEnd ?? customDate ?? scheduleEnd ?? startDate ?? fallbackEnd;
+    const docDate = customDate ?? customStart ?? scheduleStart ?? fallbackStart;
+    const signDate = customDate ?? customEnd ?? scheduleEnd ?? docDate ?? fallbackEnd;
+    return { docDate, signDate, startDate, endDate };
+}
 
 const BASE_MARGIN = 150;
 const ELEMENT_ROW_HEIGHT = 20;
@@ -49,7 +140,7 @@ interface ChecklistData {
 const headerImage = "../../public/images/kop-surat-lsp-smkn24j.png";
 
 export class ResultPdfService {
-    static async generateApl02(resultId: number) {
+    static async generateApl02(resultId: number, dateOptions?: PdfDateOptions) {
         const pdfDoc = await PDFDocument.create();
         const font = await pdfDoc.embedFont(StandardFonts.Helvetica);
         const fontBold = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
@@ -57,6 +148,7 @@ export class ResultPdfService {
         let { page, y } = await createNewPage(pdfDoc, headerImage, fontBold);
 
         const resultDetails = await APL02Service.getResultDetails(resultId);
+        const pdfDates = await resolvePdfDates(resultId, dateOptions, resultDetails as any, true);
 
         // ==== TITLE ====
         page.drawText(
@@ -72,7 +164,7 @@ export class ResultPdfService {
             ["TUK", ":", resultDetails?.tuk ?? "-"],
             ["Nama Assesor", ":", resultDetails?.assessor?.name ?? "-"],
             ["Nama Asesee", ":", resultDetails?.assessee?.name ?? "-"],
-            ["Tanggal", ":", resultDetails?.created_at ? `${formatDay(resultDetails.created_at)}, ${formatDate(resultDetails.created_at)}` : "-"],
+            ["Tanggal", ":", formatDayAndDate(pdfDates.docDate)],
         ];
         y = await drawCertificateLayout(page, info, [132, 11, 377], 40, y, 20, font, fontBold);
         y -= 30;
@@ -109,7 +201,7 @@ export class ResultPdfService {
         if (y < BASE_MARGIN + 260) {
             ({ page, y } = await createNewPage(pdfDoc, headerImage, fontBold));
         }
-        y = await drawFeedbackAPL02(pdfDoc, page, resultDetails, 40, y, 20, font, fontBold);
+        y = await drawFeedbackAPL02(pdfDoc, page, { ...resultDetails, pdf_sign_date: pdfDates.signDate }, 40, y, 20, font, fontBold);
 
         return {
             pdfBytes: await pdfDoc.save(),
@@ -117,7 +209,7 @@ export class ResultPdfService {
         };
     }
 
-    static async generateIA01(resultId: number) {
+    static async generateIA01(resultId: number, dateOptions?: PdfDateOptions) {
         const pdfDoc = await PDFDocument.create();
         const font = await pdfDoc.embedFont(StandardFonts.Helvetica);
         const fontBold = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
@@ -125,6 +217,7 @@ export class ResultPdfService {
         let { page, y } = await createNewPage(pdfDoc, headerImage, fontBold);
 
         const resultDetails = await IA01Service.getResultDetails(resultId);
+        const pdfDates = await resolvePdfDates(resultId, dateOptions, resultDetails as any, false);
 
         const groups: GroupIA01Response[] = await IA01Service.getIA01Groups(resultId);
 
@@ -142,7 +235,7 @@ export class ResultPdfService {
             ["TUK", ":", resultDetails?.tuk ?? "-"],
             ["Nama Assesor", ":", resultDetails?.assessor?.name ?? "-"],
             ["Nama Asesi", ":", resultDetails?.assessee?.name ?? "-"],
-            ["Tanggal", ":", resultDetails?.created_at ? `${formatDay(resultDetails.created_at)}, ${formatDate(resultDetails.created_at)}` : "-"],
+            ["Tanggal", ":", formatDayAndDate(pdfDates.docDate)],
         ];
         y = await drawCertificateLayout(page, info, [132, 11, 377], 40, y, 20, font, fontBold);
 
@@ -190,7 +283,7 @@ export class ResultPdfService {
         if (y < BASE_MARGIN + 470) {
             ({ page, y } = await createNewPage(pdfDoc, headerImage, fontBold));
         }
-        y = await drawFeedbackIA01(pdfDoc, page, resultDetails, 40, y, 20, font, fontBold);
+        y = await drawFeedbackIA01(pdfDoc, page, { ...resultDetails, pdf_sign_date: pdfDates.signDate }, 40, y, 20, font, fontBold);
 
         return {
             pdfBytes: await pdfDoc.save(),
@@ -198,7 +291,7 @@ export class ResultPdfService {
         };
     }
 
-    static async generateAPL01(resultId: number) {
+    static async generateAPL01(resultId: number, dateOptions?: PdfDateOptions) {
         const pdfDoc = await PDFDocument.create();
         const font = await pdfDoc.embedFont(StandardFonts.Helvetica);
         const fontBold = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
@@ -211,6 +304,7 @@ export class ResultPdfService {
 
         // Fetch data
         const resultDetails = await APL1Service.getResultDetails(resultId);
+        const pdfDates = await resolvePdfDates(resultId, dateOptions, { schedule: (resultDetails as any)?.schedule, created_at: (resultDetails as any)?.resultDoc?.created_at, updated_at: (resultDetails as any)?.resultDoc?.updated_at }, true);
         const assessee = await AssesseeService.getAssesseeById(resultDetails?.id);
 
         let gender = resultDetails?.gender.toLowerCase();
@@ -334,7 +428,7 @@ export class ResultPdfService {
 
         y -= 20;
 
-        await drawSignatureAPL01(pdfDoc, page, resultDetails, 40, y, 20, font, fontBold);
+        await drawSignatureAPL01(pdfDoc, page, { ...resultDetails, pdf_sign_date: pdfDates.signDate }, 40, y, 20, font, fontBold);
 
         return {
             pdfBytes: await pdfDoc.save(),
@@ -398,7 +492,7 @@ export class ResultPdfService {
         }
     }
 
-    static async generateAK01(resultId: number) {
+    static async generateAK01(resultId: number, dateOptions?: PdfDateOptions) {
         const pdfDoc = await PDFDocument.create();
         const font = await pdfDoc.embedFont(StandardFonts.Helvetica);
         const fontBold = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
@@ -406,6 +500,7 @@ export class ResultPdfService {
         let { page, y } = await createNewPage(pdfDoc, headerImage, fontBold);
 
         const resultDetails = await AK01Service.getDataForAK01(resultId);
+        const pdfDates = await resolvePdfDates(resultId, dateOptions, resultDetails as any, true);
 
         // === TITLE ===
         page.drawText("FR.AK.01 - PERSETUJUAN ASESMEN DAN KERAHASIAAN", {
@@ -469,7 +564,7 @@ export class ResultPdfService {
             ["TUK", ":", resultDetails?.tuk ?? "-"],
             ["Nama Asesor", ":", resultDetails?.assessor?.name ?? "-"],
             ["Nama Asesi", ":", resultDetails?.assessee?.name ?? "-"],
-            ["Tanggal", ":", resultDetails?.created_at ? `${formatDay(resultDetails.created_at)}, ${formatDate(resultDetails.created_at)}` : "-"],
+            ["Tanggal", ":", formatDayAndDate(pdfDates.docDate)],
         ];
 
         for (const row of detailData) {
@@ -553,12 +648,8 @@ export class ResultPdfService {
         y -= evidenceBoxHeight;
 
         // === PELAKSANAAN ASESMEN ===
-        const startDate = resultDetails?.schedule?.start_date
-            ? `${formatDay(resultDetails.schedule.start_date)}, ${formatDate(resultDetails.schedule.start_date)}`
-            : "-";
-        const endDate = resultDetails?.schedule?.end_date
-            ? `${formatDay(resultDetails.schedule.end_date)}, ${formatDate(resultDetails.schedule.end_date)}`
-            : "-";
+        const startDate = formatDayAndDate(pdfDates.startDate);
+        const endDate = formatDayAndDate(pdfDates.endDate);
 
         const scheduleData = [
             ["Hari / Tanggal", ":", `${startDate} s.d. ${endDate}`],
@@ -598,7 +689,7 @@ export class ResultPdfService {
         if (y < BASE_MARGIN * 2 + 100) {
             ({ page, y } = await createNewPage(pdfDoc, headerImage, fontBold));
         }
-        y = await drawFeedbackAK01(pdfDoc, page, resultDetails, 40, y, font, fontBold);
+        y = await drawFeedbackAK01(pdfDoc, page, { ...resultDetails, pdf_sign_date: pdfDates.signDate }, 40, y, font, fontBold);
 
         return {
             pdfBytes: await pdfDoc.save(),
@@ -606,7 +697,7 @@ export class ResultPdfService {
         };
     }
 
-    static async generateAK02(resultId: number) {
+    static async generateAK02(resultId: number, dateOptions?: PdfDateOptions) {
         const pdfDoc = await PDFDocument.create();
         const font = await pdfDoc.embedFont(StandardFonts.Helvetica);
         const fontBold = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
@@ -614,6 +705,7 @@ export class ResultPdfService {
         let { page, y } = await createNewPage(pdfDoc, headerImage, fontBold);
 
         const resultDetails = await AK02Service.getResultDetails(resultId);
+        const pdfDates = await resolvePdfDates(resultId, dateOptions, resultDetails as any, false);
 
         // === TITLE ===
         page.drawText("FR.AK.02 - REKAMAN ASESMEN KOMPETENSI", {
@@ -628,23 +720,8 @@ export class ResultPdfService {
             ["TUK", ":", resultDetails?.tuk ?? "-"],
             ["Nama Asesor", ":", resultDetails?.assessor?.name ?? "-"],
             ["Nama Asesi", ":", resultDetails?.assessee?.name ?? "-"],
-            ["Mulai", ":", new Date(resultDetails?.created_at)
-                .toLocaleDateString("id-ID", {
-                    weekday: "long",
-                    day: "numeric",
-                    month: "long",
-                    year: "numeric",
-                    timeZone: "UTC"
-                })
-            ],
-            ["Selesai", ":", new Date(resultDetails?.updated_at)
-                .toLocaleDateString("id-ID", {
-                    weekday: "long",
-                    day: "numeric",
-                    month: "long",
-                    year: "numeric",
-                    timeZone: "UTC"
-                })],
+            ["Mulai", ":", formatDayAndDate(pdfDates.startDate)],
+            ["Selesai", ":", formatDayAndDate(pdfDates.endDate)],
         ];
         y = await drawCertificateLayoutAK02(page, info, [132, 11, 377], 40, y, 20, font, fontBold);
         y -= 20;
@@ -683,7 +760,7 @@ export class ResultPdfService {
             ({ page, y } = await createNewPage(pdfDoc, headerImage, fontBold));
         }
 
-        y = await drawFeedbackAK02(pdfDoc, page, resultDetails, 40, y, font, fontBold);
+        y = await drawFeedbackAK02(pdfDoc, page, { ...resultDetails, pdf_sign_date: pdfDates.signDate }, 40, y, font, fontBold);
 
         return {
             pdfBytes: await pdfDoc.save(),
@@ -691,7 +768,7 @@ export class ResultPdfService {
         };
     }
 
-    static async generateIA02(resultId: number) {
+    static async generateIA02(resultId: number, dateOptions?: PdfDateOptions) {
         const pdfDoc = await PDFDocument.create();
         const font = await pdfDoc.embedFont(StandardFonts.Helvetica);
         const fontBold = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
@@ -702,6 +779,7 @@ export class ResultPdfService {
         if (!resultDetails) {
             throw new Error('IA02 data not found');
         }
+        const pdfDates = await resolvePdfDates(resultId, dateOptions, resultDetails as any, false);
 
         page.drawText(
             "FR.IA.02. TPD - TUGAS PRAKTIK DEMONSTRASI",
@@ -716,7 +794,7 @@ export class ResultPdfService {
             ["Nomor", ":", assessment?.code ?? "-"],
             ["TUK", ":", resultDetails.tuk ?? "-"],
             ["Nama Asesor", ":", resultDetails.assessor?.name ?? "-"],
-            ["Tanggal", ":", resultDetails.created_at ? `${formatDay(new Date(resultDetails.created_at))}, ${formatDate(new Date(resultDetails.created_at))}` : "-"],
+            ["Tanggal", ":", formatDayAndDate(pdfDates.docDate)],
         ];
         y = await drawCertificateLayout(page, info, [132, 11, 377], 40, y, 20, font, fontBold);
         
@@ -726,7 +804,7 @@ export class ResultPdfService {
         if (y < BASE_MARGIN + 200) {
             ({ page, y } = await createNewPage(pdfDoc, headerImage, fontBold));
         }
-        y = await drawFeedbackIA02(pdfDoc, page, resultDetails, 40, y, font, fontBold);
+        y = await drawFeedbackIA02(pdfDoc, page, { ...resultDetails, pdf_sign_date: pdfDates.signDate }, 40, y, font, fontBold);
 
         return {
             pdfBytes: await pdfDoc.save(),
@@ -734,7 +812,7 @@ export class ResultPdfService {
         };
     }
 
-    static async generateIA03(resultId: number) {
+    static async generateIA03(resultId: number, dateOptions?: PdfDateOptions) {
         const pdfDoc = await PDFDocument.create();
         const font = await pdfDoc.embedFont(StandardFonts.Helvetica);
         const fontBold = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
@@ -742,6 +820,7 @@ export class ResultPdfService {
         let { page, y } = await createNewPage(pdfDoc, headerImage, fontBold);
 
         const resultDetails = await IA03Service.getResultDetails(resultId);
+        const pdfDates = await resolvePdfDates(resultId, dateOptions, resultDetails as any, false);
         const groups = await IA03Service.getIA03Groups(resultId);
 
         // ==== TITLE ====
@@ -758,7 +837,7 @@ export class ResultPdfService {
             ["TUK", ":", resultDetails?.tuk ?? "-"],
             ["Nama Asesor", ":", resultDetails?.assessor?.name ?? "-"],
             ["Nama Asesi", ":", resultDetails?.assessee?.name ?? "-"],
-            ["Tanggal", ":", resultDetails?.created_at ? `${formatDay(resultDetails.created_at)}, ${formatDate(resultDetails.created_at)}` : "-"],
+            ["Tanggal", ":", formatDayAndDate(pdfDates.docDate)],
         ];
         y = await drawCertificateLayout(page, info, [132, 11, 377], 40, y, 20, font, fontBold);
         y -= 20;
@@ -966,7 +1045,7 @@ export class ResultPdfService {
         if (y < BASE_MARGIN + 470) {
             ({ page, y } = await createNewPage(pdfDoc, headerImage, fontBold));
         }
-        y = await drawFeedbackIA03(pdfDoc, page, resultDetails, 40, y, 20, font, fontBold);
+        y = await drawFeedbackIA03(pdfDoc, page, { ...resultDetails, pdf_sign_date: pdfDates.signDate }, 40, y, 20, font, fontBold);
 
         return {
             pdfBytes: await pdfDoc.save(),
@@ -974,7 +1053,7 @@ export class ResultPdfService {
         };
     }
 
-    static async generateIA05(resultId: number) {
+    static async generateIA05(resultId: number, dateOptions?: PdfDateOptions) {
         const pdfDoc = await PDFDocument.create();
         const font = await pdfDoc.embedFont(StandardFonts.Helvetica);
         const fontBold = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
@@ -982,6 +1061,7 @@ export class ResultPdfService {
         let { page, y } = await createNewPage(pdfDoc, headerImage, fontBold);
 
         const resultDetails = await IA05Service.getResultDetails(resultId);
+        const pdfDates = await resolvePdfDates(resultId, dateOptions, resultDetails as any, false);
 
         const ia05Answers = await IA05Service.getAssesseeAnswers(resultId);
 
@@ -999,7 +1079,7 @@ export class ResultPdfService {
             ["TUK", ":", resultDetails?.tuk ?? "-"],
             ["Nama Assesor", ":", resultDetails?.assessor?.name ?? "-"],
             ["Nama Asesi", ":", resultDetails?.assessee?.name ?? "-"],
-            ["Tanggal", ":", resultDetails?.created_at ? `${formatDay(resultDetails.created_at)}, ${formatDate(resultDetails.created_at)}` : "-"],
+            ["Tanggal", ":", formatDayAndDate(pdfDates.docDate)],
         ];
         y = await drawCertificateLayout(page, info, [132, 11, 377], 40, y, 20, font, fontBold);
 
@@ -1014,7 +1094,7 @@ export class ResultPdfService {
         if (y < BASE_MARGIN + 200) {
             ({ page, y } = await createNewPage(pdfDoc, headerImage, fontBold));
         }
-        y = await drawFeedbackIA05(pdfDoc, page, resultDetails, 40, y, font, fontBold);
+        y = await drawFeedbackIA05(pdfDoc, page, { ...resultDetails, pdf_sign_date: pdfDates.signDate }, 40, y, font, fontBold);
 
         return {
             pdfBytes: await pdfDoc.save(),
@@ -1022,7 +1102,7 @@ export class ResultPdfService {
         };
     }
     
-    static async generateAK03(resultId: number) {
+    static async generateAK03(resultId: number, dateOptions?: PdfDateOptions) {
         const pdfDoc = await PDFDocument.create();
         const font = await pdfDoc.embedFont(StandardFonts.Helvetica);
         const fontBold = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
@@ -1033,6 +1113,7 @@ export class ResultPdfService {
         if (!resultDetails) {
             throw new Error('AK03 data not found');
         }
+        const pdfDates = await resolvePdfDates(resultId, dateOptions, resultDetails as any, false);
 
         page.drawText(
             "FR.AK.03. UMPAN BALIK DAN CATATAN ASESMEN",
@@ -1047,7 +1128,7 @@ export class ResultPdfService {
             ["Nomor", ":", assessment?.code ?? "-"],
             ["TUK", ":", resultDetails.tuk ?? "-"],
             ["Nama Asesor", ":", resultDetails.assessor?.name ?? "-"],
-            ["Tanggal", ":", resultDetails.created_at ? `${formatDay(new Date(resultDetails.created_at))}, ${formatDate(new Date(resultDetails.created_at))}` : "-"],
+            ["Tanggal", ":", formatDayAndDate(pdfDates.docDate)],
         ];
         y = await drawCertificateLayout(page, info, [132, 11, 377], 40, y, 20, font, fontBold);
         
@@ -1061,7 +1142,7 @@ export class ResultPdfService {
         };
     }
 
-    static async generateAK05(resultId: number) {
+    static async generateAK05(resultId: number, dateOptions?: PdfDateOptions) {
         const pdfDoc = await PDFDocument.create();
         const font = await pdfDoc.embedFont(StandardFonts.Helvetica);
         const fontBold = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
@@ -1072,6 +1153,7 @@ export class ResultPdfService {
         if (!resultDetails) {
             throw new Error('AK05 data not found');
         }
+        const pdfDates = await resolvePdfDates(resultId, dateOptions, resultDetails.result as any, false);
 
         // ==== TITLE ====
         page.drawText(
@@ -1087,7 +1169,7 @@ export class ResultPdfService {
             ["Nomor", ":", assessment?.code ?? "-"],
             ["TUK", ":", resultDetails.result.tuk ?? "-"],
             ["Nama Asesor", ":", resultDetails.result.assessor?.name ?? "-"],
-            ["Tanggal", ":", resultDetails.result.created_at ? `${formatDay(new Date(resultDetails.result.created_at))}, ${formatDate(new Date(resultDetails.result.created_at))}` : "-"],
+            ["Tanggal", ":", formatDayAndDate(pdfDates.docDate)],
         ];
         y = await drawCertificateLayout(page, info, [132, 11, 377], 40, y, 20, font, fontBold);
         y -= 30;
@@ -1140,7 +1222,7 @@ export class ResultPdfService {
         if (y < BASE_MARGIN + 300) {
             ({ page, y } = await createNewPage(pdfDoc, headerImage, fontBold));
         }
-        y = await drawFeedbackAK05(pdfDoc, page, resultDetails.result, 40, y, 20, font, fontBold);
+        y = await drawFeedbackAK05(pdfDoc, page, { ...resultDetails.result, pdf_sign_date: pdfDates.signDate }, 40, y, 20, font, fontBold);
 
         return {
             pdfBytes: await pdfDoc.save(),

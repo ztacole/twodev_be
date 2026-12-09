@@ -1,11 +1,25 @@
-import { ResultPdfService } from "./result-pdf.service";
+import { ResultPdfService, PdfDateOptions } from "./result-pdf.service";
 import { Request, Response } from "express";
 import { asyncHandler } from "../../../common/async.handler";
+
+function extractDateOptions(req: Request): PdfDateOptions {
+    const pickDate = (val: unknown): string | undefined => {
+        if (typeof val !== "string") return undefined;
+        const trimmed = val.trim();
+        return /^\d{4}-\d{2}-\d{2}$/.test(trimmed) ? trimmed : undefined;
+    };
+
+    return {
+        date: pickDate(req.query.date),
+        start_date: pickDate(req.query.start_date),
+        end_date: pickDate(req.query.end_date),
+    };
+}
 
 export class ResultPdfController {
     static generateApl02 = asyncHandler(async (req: Request, res: Response) => {
         const resultId = Number(req.params.resultId);
-        const { pdfBytes, assesseeName } = await ResultPdfService.generateApl02(resultId);
+        const { pdfBytes, assesseeName } = await ResultPdfService.generateApl02(resultId, extractDateOptions(req));
         res.setHeader("Content-Type", "application/pdf");
         res.setHeader(
             "Content-Disposition",
@@ -17,7 +31,7 @@ export class ResultPdfController {
     static generateIA01 = asyncHandler(async (req: Request, res: Response) => {
         const resultId = Number(req.params.resultId);
 
-        const { pdfBytes, assesseeName } = await ResultPdfService.generateIA01(resultId);
+        const { pdfBytes, assesseeName } = await ResultPdfService.generateIA01(resultId, extractDateOptions(req));
         res.setHeader("Content-Type", "application/pdf");
         res.setHeader(
             "Content-Disposition",
@@ -29,7 +43,7 @@ export class ResultPdfController {
     static generateAPL01 = asyncHandler(async (req: Request, res: Response) => {
         const resultId = Number(req.params.resultId);
 
-        const {pdfBytes, assesseeName} = await ResultPdfService.generateAPL01(resultId);
+        const { pdfBytes, assesseeName } = await ResultPdfService.generateAPL01(resultId, extractDateOptions(req));
         res.setHeader("Content-Type", "application/pdf");
         res.setHeader(
             "Content-Disposition",
@@ -41,7 +55,7 @@ export class ResultPdfController {
     static generateAK01 = asyncHandler(async (req: Request, res: Response) => {
         const resultId = Number(req.params.resultId);
 
-        const {pdfBytes, assesseeName} = await ResultPdfService.generateAK01(resultId);
+        const { pdfBytes, assesseeName } = await ResultPdfService.generateAK01(resultId, extractDateOptions(req));
         res.setHeader("Content-Type", "application/pdf");
         res.setHeader(
             "Content-Disposition",
@@ -53,7 +67,7 @@ export class ResultPdfController {
     static generateAK02 = asyncHandler(async (req: Request, res: Response) => {
         const resultId = Number(req.params.resultId);
 
-        const {pdfBytes, assesseeName} = await ResultPdfService.generateAK02(resultId);
+        const { pdfBytes, assesseeName } = await ResultPdfService.generateAK02(resultId, extractDateOptions(req));
         res.setHeader("Content-Type", "application/pdf");
         res.setHeader(
             "Content-Disposition",
@@ -65,7 +79,7 @@ export class ResultPdfController {
     static generateIA02 = asyncHandler(async (req: Request, res: Response) => {
         const resultId = Number(req.params.resultId);
 
-        const {pdfBytes, assesseeName} = await ResultPdfService.generateIA02(resultId);
+        const { pdfBytes, assesseeName } = await ResultPdfService.generateIA02(resultId, extractDateOptions(req));
         res.setHeader("Content-Type", "application/pdf");
         res.setHeader(
             "Content-Disposition",
@@ -77,7 +91,7 @@ export class ResultPdfController {
     static generateIA03 = asyncHandler(async (req: Request, res: Response) => {
         const resultId = Number(req.params.resultId);
 
-        const {pdfBytes, assesseeName} = await ResultPdfService.generateIA03(resultId);
+        const { pdfBytes, assesseeName } = await ResultPdfService.generateIA03(resultId, extractDateOptions(req));
         res.setHeader("Content-Type", "application/pdf");
         res.setHeader(
             "Content-Disposition",
@@ -89,7 +103,7 @@ export class ResultPdfController {
     static generateIA05 = asyncHandler(async (req: Request, res: Response) => {
         const resultId = Number(req.params.resultId);
 
-        const {pdfBytes, assesseeName} = await ResultPdfService.generateIA05(resultId);
+        const { pdfBytes, assesseeName } = await ResultPdfService.generateIA05(resultId, extractDateOptions(req));
         res.setHeader("Content-Type", "application/pdf");
         res.setHeader(
             "Content-Disposition",
@@ -101,7 +115,7 @@ export class ResultPdfController {
     static generateAK03 = asyncHandler(async (req: Request, res: Response) => {
         const resultId = Number(req.params.resultId);
 
-        const {pdfBytes, assesseeName} = await ResultPdfService.generateAK03(resultId);
+        const { pdfBytes, assesseeName } = await ResultPdfService.generateAK03(resultId, extractDateOptions(req));
         res.setHeader("Content-Type", "application/pdf");
         res.setHeader(
             "Content-Disposition",
@@ -113,7 +127,7 @@ export class ResultPdfController {
     static generateAK05 = asyncHandler(async (req: Request, res: Response) => {
         const resultId = Number(req.params.resultId);
 
-        const {pdfBytes, assesseeName} = await ResultPdfService.generateAK05(resultId);
+        const { pdfBytes, assesseeName } = await ResultPdfService.generateAK05(resultId, extractDateOptions(req));
         res.setHeader("Content-Type", "application/pdf");
         res.setHeader(
             "Content-Disposition",
