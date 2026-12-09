@@ -484,7 +484,7 @@ function drawElementApl02Layout(pdfDoc, page, unitNo, elements, startX, startY, 
 }
 function drawFeedbackAPL02(pdfDoc, page, data, startX, startY, rowHeight, font, fontBold) {
     return __awaiter(this, void 0, void 0, function* () {
-        var _a, _b;
+        var _a, _b, _c, _d, _e, _f;
         let y = startY;
         const maxWidth = 520;
         // === Rekomendasi kompeten ===
@@ -559,7 +559,7 @@ function drawFeedbackAPL02(pdfDoc, page, data, startX, startY, rowHeight, font, 
         if (data.apl02_header.approved_assessee) {
             yield drawSignatureOrQR(pdfDoc, page, (_a = data.assessee) === null || _a === void 0 ? void 0 : _a.signature, (0, hashids_1.getAssesseeUrl)(data.assessee.id), rowX + ((rightSectionX * 2 / 3) / 2 - qrSize) + qrSize / 4, y - qrSize - 5, qrSize);
         }
-        drawCellText(page, (0, date_helper_1.formatDate)(data.apl02_header.updated_at), rowX, y - qrSize, rightSectionWidth * 2 / 3, rowHeight, fontBold, 9, "center");
+        drawCellText(page, (0, date_helper_1.formatDate)((_b = data.pdf_sign_date) !== null && _b !== void 0 ? _b : (_c = data.apl02_header) === null || _c === void 0 ? void 0 : _c.updated_at), rowX, y - qrSize, rightSectionWidth * 2 / 3, rowHeight, fontBold, 9, "center");
         rowX = rightSectionX;
         y -= rowHeight * 4;
         // Assessor
@@ -634,9 +634,9 @@ function drawFeedbackAPL02(pdfDoc, page, data, startX, startY, rowHeight, font, 
             borderWidth: 1,
         });
         if (data.apl02_header.approved_assessee) {
-            yield drawSignatureOrQR(pdfDoc, page, (_b = data.assessor) === null || _b === void 0 ? void 0 : _b.signature, (0, hashids_1.getAssessorUrl)(data.assessor.id), rowX + ((rightSectionX * 2 / 3) / 2 - qrSize) + qrSize / 4, y - qrSize - 5, qrSize);
+            yield drawSignatureOrQR(pdfDoc, page, (_d = data.assessor) === null || _d === void 0 ? void 0 : _d.signature, (0, hashids_1.getAssessorUrl)(data.assessor.id), rowX + ((rightSectionX * 2 / 3) / 2 - qrSize) + qrSize / 4, y - qrSize - 5, qrSize);
         }
-        drawCellText(page, (0, date_helper_1.formatDate)(data.apl02_header.updated_at), rowX, y - qrSize, rightSectionWidth * 2 / 3, rowHeight, fontBold, 9, "center");
+        drawCellText(page, (0, date_helper_1.formatDate)((_e = data.pdf_sign_date) !== null && _e !== void 0 ? _e : (_f = data.apl02_header) === null || _f === void 0 ? void 0 : _f.updated_at), rowX, y - qrSize, rightSectionWidth * 2 / 3, rowHeight, fontBold, 9, "center");
         rowX = rightSectionX;
         y -= rowHeight * 4;
         return y;
@@ -812,7 +812,7 @@ function measureElementLayoutHeight(elements, font) {
 }
 function drawFeedbackIA01(pdfDoc, page, data, startX, startY, rowHeight, font, fontBold) {
     return __awaiter(this, void 0, void 0, function* () {
-        var _a, _b;
+        var _a, _b, _c, _d, _e, _f;
         let y = startY;
         const maxWidth = 520;
         // === Kotak feedback ===
@@ -955,7 +955,7 @@ function drawFeedbackIA01(pdfDoc, page, data, startX, startY, rowHeight, font, f
         if (data.ia01_header.approved_assessee) {
             yield drawSignatureOrQR(pdfDoc, page, (_a = data.assessee) === null || _a === void 0 ? void 0 : _a.signature, (0, hashids_1.getAssesseeUrl)(data.assessee.id), rowX + ((rightSectionX * 2 / 3) / 2 - qrSize) + qrSize / 4, y - qrSize - 5, qrSize);
         }
-        drawCellText(page, (0, date_helper_1.formatDate)(data.ia01_header.updated_at), rowX, y - qrSize, rightSectionWidth * 2 / 3, rowHeight, fontBold, 9, "center");
+        drawCellText(page, (0, date_helper_1.formatDate)((_b = data.pdf_sign_date) !== null && _b !== void 0 ? _b : (_c = data.ia01_header) === null || _c === void 0 ? void 0 : _c.updated_at), rowX, y - qrSize, rightSectionWidth * 2 / 3, rowHeight, fontBold, 9, "center");
         rowX = rightSectionX;
         y -= rowHeight * 4;
         // Assessor
@@ -1030,9 +1030,9 @@ function drawFeedbackIA01(pdfDoc, page, data, startX, startY, rowHeight, font, f
             borderWidth: 1,
         });
         if (data.ia01_header.approved_assessee) {
-            yield drawSignatureOrQR(pdfDoc, page, (_b = data.assessor) === null || _b === void 0 ? void 0 : _b.signature, (0, hashids_1.getAssessorUrl)(data.assessor.id), rowX + ((rightSectionX * 2 / 3) / 2 - qrSize) + qrSize / 4, y - qrSize - 5, qrSize);
+            yield drawSignatureOrQR(pdfDoc, page, (_d = data.assessor) === null || _d === void 0 ? void 0 : _d.signature, (0, hashids_1.getAssessorUrl)(data.assessor.id), rowX + ((rightSectionX * 2 / 3) / 2 - qrSize) + qrSize / 4, y - qrSize - 5, qrSize);
         }
-        drawCellText(page, (0, date_helper_1.formatDate)(data.ia01_header.updated_at), rowX, y - qrSize, rightSectionWidth * 2 / 3, rowHeight, fontBold, 9, "center");
+        drawCellText(page, (0, date_helper_1.formatDate)((_e = data.pdf_sign_date) !== null && _e !== void 0 ? _e : (_f = data.ia01_header) === null || _f === void 0 ? void 0 : _f.updated_at), rowX, y - qrSize, rightSectionWidth * 2 / 3, rowHeight, fontBold, 9, "center");
         rowX = rightSectionX;
         y -= rowHeight * 4;
         return y;
@@ -1204,7 +1204,7 @@ function drawCertificateLayoutAK02(page, data, colWidths, startX, startY, rowHei
 }
 function drawFeedbackAK02(pdfDoc, page, data, startX, startY, font, fontBold) {
     return __awaiter(this, void 0, void 0, function* () {
-        var _a, _b;
+        var _a, _b, _c, _d, _e, _f;
         const tableWidth = 520;
         const rowHeight = 20;
         const qrSize = 60;
@@ -1278,7 +1278,7 @@ function drawFeedbackAK02(pdfDoc, page, data, startX, startY, font, fontBold) {
         if (data.ak02_headers.approved_assessee) {
             yield drawSignatureOrQR(pdfDoc, page, (_a = data.assessee) === null || _a === void 0 ? void 0 : _a.signature, (0, hashids_1.getAssesseeUrl)(data.assessee.id), rowX + ((startX * 2 / 3) - qrSize) + qrSize * 2 / 3, y - qrSize - 5, qrSize);
         }
-        drawCellText(page, (0, date_helper_1.formatDate)(data.ak02_headers.updated_at), rowX, y - qrSize, tableWidth * 2 / 3, rowHeight, fontBold, 9, "center");
+        drawCellText(page, (0, date_helper_1.formatDate)((_b = data.pdf_sign_date) !== null && _b !== void 0 ? _b : (_c = data.ak02_headers) === null || _c === void 0 ? void 0 : _c.updated_at), rowX, y - qrSize, tableWidth * 2 / 3, rowHeight, fontBold, 9, "center");
         rowX = startX;
         y -= rowHeight * 4;
         // Assessor
@@ -1353,9 +1353,9 @@ function drawFeedbackAK02(pdfDoc, page, data, startX, startY, font, fontBold) {
             borderWidth: 1,
         });
         if (data.ak02_headers.approved_assessor) {
-            yield drawSignatureOrQR(pdfDoc, page, (_b = data.assessor) === null || _b === void 0 ? void 0 : _b.signature, (0, hashids_1.getAssessorUrl)(data.assessor.id), rowX + ((startX * 2 / 3) - qrSize) + qrSize * 2 / 3, y - qrSize - 5, qrSize);
+            yield drawSignatureOrQR(pdfDoc, page, (_d = data.assessor) === null || _d === void 0 ? void 0 : _d.signature, (0, hashids_1.getAssessorUrl)(data.assessor.id), rowX + ((startX * 2 / 3) - qrSize) + qrSize * 2 / 3, y - qrSize - 5, qrSize);
         }
-        drawCellText(page, (0, date_helper_1.formatDate)(data.ak02_headers.updated_at), rowX, y - qrSize, tableWidth * 2 / 3, rowHeight, fontBold, 9, "center");
+        drawCellText(page, (0, date_helper_1.formatDate)((_e = data.pdf_sign_date) !== null && _e !== void 0 ? _e : (_f = data.ak02_headers) === null || _f === void 0 ? void 0 : _f.updated_at), rowX, y - qrSize, tableWidth * 2 / 3, rowHeight, fontBold, 9, "center");
         rowX = startX;
         y -= rowHeight * 4;
         return y;
@@ -1363,7 +1363,7 @@ function drawFeedbackAK02(pdfDoc, page, data, startX, startY, font, fontBold) {
 }
 function drawSignatureAPL01(pdfDoc, page, data, startX, startY, rowHeight, font, fontBold) {
     return __awaiter(this, void 0, void 0, function* () {
-        var _a, _b;
+        var _a, _b, _c, _d, _e, _f;
         let y = startY;
         const maxWidth = 520;
         const leftSectionWidth = maxWidth / 2;
@@ -1461,7 +1461,7 @@ function drawSignatureAPL01(pdfDoc, page, data, startX, startY, rowHeight, font,
         if (data.resultDoc.approved) {
             yield drawSignatureOrQR(pdfDoc, page, data.signature, (0, hashids_1.getAssesseeUrl)(data.id), rowX + ((rightSectionX * 2 / 3) / 2 - qrSize) + qrSize / 4, y - qrSize - 5, qrSize);
         }
-        drawCellText(page, (0, date_helper_1.formatDate)(data.resultDoc.updated_at), rowX, y - qrSize, rightSectionWidth * 2 / 3, rowHeight, fontBold, 9, "center");
+        drawCellText(page, (0, date_helper_1.formatDate)((_b = data.pdf_sign_date) !== null && _b !== void 0 ? _b : (_c = data.resultDoc) === null || _c === void 0 ? void 0 : _c.updated_at), rowX, y - qrSize, rightSectionWidth * 2 / 3, rowHeight, fontBold, 9, "center");
         rowX = rightSectionX;
         y -= rowHeight * 4;
         // Admin
@@ -1515,9 +1515,9 @@ function drawSignatureAPL01(pdfDoc, page, data, startX, startY, rowHeight, font,
             borderWidth: 1,
         });
         if (data.resultDoc.approved) {
-            yield drawSignatureOrQR(pdfDoc, page, (_b = data.admin) === null || _b === void 0 ? void 0 : _b.signature, (0, hashids_1.getAssesseeUrl)(data.admin.id), rowX + ((rightSectionX * 2 / 3) / 2 - qrSize) + qrSize / 4, y - qrSize - 5, qrSize);
+            yield drawSignatureOrQR(pdfDoc, page, (_d = data.admin) === null || _d === void 0 ? void 0 : _d.signature, (0, hashids_1.getAssesseeUrl)(data.admin.id), rowX + ((rightSectionX * 2 / 3) / 2 - qrSize) + qrSize / 4, y - qrSize - 5, qrSize);
         }
-        drawCellText(page, (0, date_helper_1.formatDate)(data.resultDoc.updated_at), rowX, y - qrSize, rightSectionWidth * 2 / 3, rowHeight, fontBold, 9, "center");
+        drawCellText(page, (0, date_helper_1.formatDate)((_e = data.pdf_sign_date) !== null && _e !== void 0 ? _e : (_f = data.resultDoc) === null || _f === void 0 ? void 0 : _f.updated_at), rowX, y - qrSize, rightSectionWidth * 2 / 3, rowHeight, fontBold, 9, "center");
         rowX = rightSectionX;
         y -= rowHeight * 4;
         return y;
@@ -1525,7 +1525,7 @@ function drawSignatureAPL01(pdfDoc, page, data, startX, startY, rowHeight, font,
 }
 function drawFeedbackAK01(pdfDoc, page, data, startX, startY, font, fontBold) {
     return __awaiter(this, void 0, void 0, function* () {
-        var _a, _b, _c;
+        var _a, _b, _c, _d, _e, _f, _g;
         const tableWidth = 520;
         const rowHeight = 20;
         const qrSize = 60;
@@ -1633,7 +1633,7 @@ function drawFeedbackAK01(pdfDoc, page, data, startX, startY, font, fontBold) {
             const qrX = startX + (halfWidth / 2) - (qrSize / 2);
             yield drawSignatureOrQR(pdfDoc, page, (_b = data.assessor) === null || _b === void 0 ? void 0 : _b.signature, (0, hashids_1.getAssessorUrl)(data.assessor.id), qrX, y - qrSize - 5, qrSize);
         }
-        drawCellText(page, `Tanda Tangan / ${(0, date_helper_1.formatDate)(data.ak01_header.updated_at)}`, startX, y - signatureHeight + 5, halfWidth, rowHeight, font, 8, "center");
+        drawCellText(page, `Tanda Tangan / ${(0, date_helper_1.formatDate)((_c = data.pdf_sign_date) !== null && _c !== void 0 ? _c : (_d = data.ak01_header) === null || _d === void 0 ? void 0 : _d.updated_at)}`, startX, y - signatureHeight + 5, halfWidth, rowHeight, font, 8, "center");
         // Asesi signature
         page.drawRectangle({
             x: startX + halfWidth,
@@ -1645,16 +1645,16 @@ function drawFeedbackAK01(pdfDoc, page, data, startX, startY, font, fontBold) {
         });
         if (data.ak01_header.approved_assessee) {
             const qrX = startX + halfWidth + (halfWidth / 2) - (qrSize / 2);
-            yield drawSignatureOrQR(pdfDoc, page, (_c = data.assessee) === null || _c === void 0 ? void 0 : _c.signature, (0, hashids_1.getAssesseeUrl)(data.assessee.id), qrX, y - qrSize - 5, qrSize);
+            yield drawSignatureOrQR(pdfDoc, page, (_e = data.assessee) === null || _e === void 0 ? void 0 : _e.signature, (0, hashids_1.getAssesseeUrl)(data.assessee.id), qrX, y - qrSize - 5, qrSize);
         }
-        drawCellText(page, `Tanda Tangan / ${(0, date_helper_1.formatDate)(data.ak01_header.updated_at)}`, startX + halfWidth, y - signatureHeight + 5, halfWidth, rowHeight, font, 8, "center");
+        drawCellText(page, `Tanda Tangan / ${(0, date_helper_1.formatDate)((_f = data.pdf_sign_date) !== null && _f !== void 0 ? _f : (_g = data.ak01_header) === null || _g === void 0 ? void 0 : _g.updated_at)}`, startX + halfWidth, y - signatureHeight + 5, halfWidth, rowHeight, font, 8, "center");
         y -= signatureHeight;
         return y;
     });
 }
 function drawFeedbackIA02(pdfDoc, page, data, startX, startY, font, fontBold) {
     return __awaiter(this, void 0, void 0, function* () {
-        var _a, _b, _c, _d, _e, _f, _g, _h, _j, _k;
+        var _a, _b, _c, _d, _e, _f, _g, _h, _j, _k, _l, _m, _o, _p;
         let y = startY;
         const maxWidth = 520;
         const labelWidth = 150;
@@ -1750,7 +1750,7 @@ function drawFeedbackIA02(pdfDoc, page, data, startX, startY, font, fontBold) {
         if ((_c = data.ia02_header) === null || _c === void 0 ? void 0 : _c.approved_assessee) {
             const qrSize = 50;
             yield drawSignatureOrQR(pdfDoc, page, (_d = data.assessee) === null || _d === void 0 ? void 0 : _d.signature, (0, hashids_1.getAssesseeUrl)(data.assessee.id), startX + labelWidth + colonWidth + 10, y - signatureHeight + 5, qrSize);
-            drawCellText(page, (0, date_helper_1.formatDate)(data.ia02_header.updated_at), startX + labelWidth + colonWidth + qrSize + 15, y - signatureHeight / 2, valueWidth - qrSize - 15, signatureHeight, font, 9, "left");
+            drawCellText(page, (0, date_helper_1.formatDate)((_e = data.pdf_sign_date) !== null && _e !== void 0 ? _e : (_f = data.ia02_header) === null || _f === void 0 ? void 0 : _f.updated_at), startX + labelWidth + colonWidth + qrSize + 15, y - signatureHeight / 2, valueWidth - qrSize - 15, signatureHeight, font, 9, "left");
         }
         y -= signatureHeight;
         // === Asesor Section ===
@@ -1808,7 +1808,7 @@ function drawFeedbackIA02(pdfDoc, page, data, startX, startY, font, fontBold) {
             borderColor: (0, pdf_lib_1.rgb)(0, 0, 0),
             borderWidth: 1,
         });
-        drawCellText(page, (_f = (_e = data.assessor) === null || _e === void 0 ? void 0 : _e.name) !== null && _f !== void 0 ? _f : "-", startX + labelWidth + colonWidth, y, valueWidth, rowHeight, font, 9, "left");
+        drawCellText(page, (_h = (_g = data.assessor) === null || _g === void 0 ? void 0 : _g.name) !== null && _h !== void 0 ? _h : "-", startX + labelWidth + colonWidth, y, valueWidth, rowHeight, font, 9, "left");
         y -= rowHeight;
         // No. Reg
         page.drawRectangle({
@@ -1837,7 +1837,7 @@ function drawFeedbackIA02(pdfDoc, page, data, startX, startY, font, fontBold) {
             borderColor: (0, pdf_lib_1.rgb)(0, 0, 0),
             borderWidth: 1,
         });
-        drawCellText(page, (_h = (_g = data.assessor) === null || _g === void 0 ? void 0 : _g.no_reg_met) !== null && _h !== void 0 ? _h : "-", startX + labelWidth + colonWidth, y, valueWidth, rowHeight, font, 9, "left");
+        drawCellText(page, (_k = (_j = data.assessor) === null || _j === void 0 ? void 0 : _j.no_reg_met) !== null && _k !== void 0 ? _k : "-", startX + labelWidth + colonWidth, y, valueWidth, rowHeight, font, 9, "left");
         y -= rowHeight;
         // Tanda tangan/Tanggal
         page.drawRectangle({
@@ -1867,10 +1867,10 @@ function drawFeedbackIA02(pdfDoc, page, data, startX, startY, font, fontBold) {
             borderWidth: 1,
         });
         // Add signature or QR code if approved
-        if ((_j = data.ia02_header) === null || _j === void 0 ? void 0 : _j.approved_assessor) {
+        if ((_l = data.ia02_header) === null || _l === void 0 ? void 0 : _l.approved_assessor) {
             const qrSize = 50;
-            yield drawSignatureOrQR(pdfDoc, page, (_k = data.assessor) === null || _k === void 0 ? void 0 : _k.signature, (0, hashids_1.getAssessorUrl)(data.assessor.id), startX + labelWidth + colonWidth + 10, y - signatureHeight + 5, qrSize);
-            drawCellText(page, (0, date_helper_1.formatDate)(data.ia02_header.updated_at), startX + labelWidth + colonWidth + qrSize + 15, y - signatureHeight / 2, valueWidth - qrSize - 15, signatureHeight, font, 9, "left");
+            yield drawSignatureOrQR(pdfDoc, page, (_m = data.assessor) === null || _m === void 0 ? void 0 : _m.signature, (0, hashids_1.getAssessorUrl)(data.assessor.id), startX + labelWidth + colonWidth + 10, y - signatureHeight + 5, qrSize);
+            drawCellText(page, (0, date_helper_1.formatDate)((_o = data.pdf_sign_date) !== null && _o !== void 0 ? _o : (_p = data.ia02_header) === null || _p === void 0 ? void 0 : _p.updated_at), startX + labelWidth + colonWidth + qrSize + 15, y - signatureHeight / 2, valueWidth - qrSize - 15, signatureHeight, font, 9, "left");
         }
         y -= signatureHeight;
         return y;
@@ -1878,7 +1878,7 @@ function drawFeedbackIA02(pdfDoc, page, data, startX, startY, font, fontBold) {
 }
 function drawFeedbackIA03(pdfDoc, page, data, startX, startY, rowHeight, font, fontBold) {
     return __awaiter(this, void 0, void 0, function* () {
-        var _a, _b, _c, _d, _e, _f, _g, _h, _j, _k, _l, _m;
+        var _a, _b, _c, _d, _e, _f, _g, _h, _j, _k, _l, _m, _o, _p;
         let y = startY;
         const maxWidth = 520;
         // === Kotak feedback ===
@@ -1973,7 +1973,7 @@ function drawFeedbackIA03(pdfDoc, page, data, startX, startY, rowHeight, font, f
         if ((_c = data.ia03_header) === null || _c === void 0 ? void 0 : _c.approved_assessee) {
             yield drawSignatureOrQR(pdfDoc, page, (_d = data.assessee) === null || _d === void 0 ? void 0 : _d.signature, (0, hashids_1.getAssesseeUrl)(data.assessee.id), rowX + ((rightSectionX * 2 / 3) / 2 - qrSize) + qrSize / 4, y - qrSize - 5, qrSize);
         }
-        drawCellText(page, (0, date_helper_1.formatDate)((_e = data.ia03_header) === null || _e === void 0 ? void 0 : _e.updated_at), rowX, y - qrSize, rightSectionWidth * 2 / 3, rowHeight, fontBold, 9, "center");
+        drawCellText(page, (0, date_helper_1.formatDate)((_e = data.pdf_sign_date) !== null && _e !== void 0 ? _e : (_f = data.ia03_header) === null || _f === void 0 ? void 0 : _f.updated_at), rowX, y - qrSize, rightSectionWidth * 2 / 3, rowHeight, fontBold, 9, "center");
         rowX = rightSectionX;
         y -= rowHeight * 4;
         // Assessor
@@ -2005,7 +2005,7 @@ function drawFeedbackIA03(pdfDoc, page, data, startX, startY, rowHeight, font, f
             borderColor: (0, pdf_lib_1.rgb)(0, 0, 0),
             borderWidth: 1,
         });
-        drawCellText(page, (_g = (_f = data.assessor) === null || _f === void 0 ? void 0 : _f.name) !== null && _g !== void 0 ? _g : "-", rowX, y, rightSectionWidth * 2 / 3, rowHeight, fontBold, 9, "left");
+        drawCellText(page, (_h = (_g = data.assessor) === null || _g === void 0 ? void 0 : _g.name) !== null && _h !== void 0 ? _h : "-", rowX, y, rightSectionWidth * 2 / 3, rowHeight, fontBold, 9, "left");
         rowX = rightSectionX;
         y -= rowHeight;
         page.drawRectangle({
@@ -2026,7 +2026,7 @@ function drawFeedbackIA03(pdfDoc, page, data, startX, startY, rowHeight, font, f
             borderColor: (0, pdf_lib_1.rgb)(0, 0, 0),
             borderWidth: 1,
         });
-        drawCellText(page, (_j = (_h = data.assessor) === null || _h === void 0 ? void 0 : _h.no_reg_met) !== null && _j !== void 0 ? _j : "-", rowX, y, rightSectionWidth * 2 / 3, rowHeight, fontBold, 9, "left");
+        drawCellText(page, (_k = (_j = data.assessor) === null || _j === void 0 ? void 0 : _j.no_reg_met) !== null && _k !== void 0 ? _k : "-", rowX, y, rightSectionWidth * 2 / 3, rowHeight, fontBold, 9, "left");
         rowX = rightSectionX;
         y -= rowHeight;
         page.drawRectangle({
@@ -2047,10 +2047,10 @@ function drawFeedbackIA03(pdfDoc, page, data, startX, startY, rowHeight, font, f
             borderColor: (0, pdf_lib_1.rgb)(0, 0, 0),
             borderWidth: 1,
         });
-        if ((_k = data.ia03_header) === null || _k === void 0 ? void 0 : _k.approved_assessor) {
-            yield drawSignatureOrQR(pdfDoc, page, (_l = data.assessor) === null || _l === void 0 ? void 0 : _l.signature, (0, hashids_1.getAssessorUrl)(data.assessor.id), rowX + ((rightSectionX * 2 / 3) / 2 - qrSize) + qrSize / 4, y - qrSize - 5, qrSize);
+        if ((_l = data.ia03_header) === null || _l === void 0 ? void 0 : _l.approved_assessor) {
+            yield drawSignatureOrQR(pdfDoc, page, (_m = data.assessor) === null || _m === void 0 ? void 0 : _m.signature, (0, hashids_1.getAssessorUrl)(data.assessor.id), rowX + ((rightSectionX * 2 / 3) / 2 - qrSize) + qrSize / 4, y - qrSize - 5, qrSize);
         }
-        drawCellText(page, (0, date_helper_1.formatDate)((_m = data.ia03_header) === null || _m === void 0 ? void 0 : _m.updated_at), rowX, y - qrSize, rightSectionWidth * 2 / 3, rowHeight, fontBold, 9, "center");
+        drawCellText(page, (0, date_helper_1.formatDate)((_o = data.pdf_sign_date) !== null && _o !== void 0 ? _o : (_p = data.ia03_header) === null || _p === void 0 ? void 0 : _p.updated_at), rowX, y - qrSize, rightSectionWidth * 2 / 3, rowHeight, fontBold, 9, "center");
         rowX = rightSectionX;
         y -= rowHeight * 4;
         return y;
@@ -2321,7 +2321,7 @@ function drawIA05AnswerTable(pdfDoc, page, questions, startX, startY, font, font
 }
 function drawFeedbackIA05(pdfDoc, page, data, startX, startY, font, fontBold) {
     return __awaiter(this, void 0, void 0, function* () {
-        var _a, _b, _c, _d, _e, _f, _g, _h, _j, _k;
+        var _a, _b, _c, _d, _e, _f, _g, _h, _j, _k, _l, _m, _o, _p;
         let y = startY;
         const maxWidth = 520;
         const labelWidth = 150;
@@ -2454,7 +2454,7 @@ function drawFeedbackIA05(pdfDoc, page, data, startX, startY, font, fontBold) {
         if ((_c = data.ia05_header) === null || _c === void 0 ? void 0 : _c.approved_assessee) {
             const qrSize = 50;
             yield drawSignatureOrQR(pdfDoc, page, (_d = data.assessee) === null || _d === void 0 ? void 0 : _d.signature, (0, hashids_1.getAssesseeUrl)(data.assessee.id), startX + labelWidth + colonWidth + 10, y - signatureHeight + 5, qrSize);
-            drawCellText(page, (0, date_helper_1.formatDate)(data.ia05_header.updated_at), startX + labelWidth + colonWidth + qrSize + 15, y - signatureHeight / 2, valueWidth - qrSize - 15, signatureHeight, font, 9, "left");
+            drawCellText(page, (0, date_helper_1.formatDate)((_e = data.pdf_sign_date) !== null && _e !== void 0 ? _e : (_f = data.ia05_header) === null || _f === void 0 ? void 0 : _f.updated_at), startX + labelWidth + colonWidth + qrSize + 15, y - signatureHeight / 2, valueWidth - qrSize - 15, signatureHeight, font, 9, "left");
         }
         y -= signatureHeight;
         // === Asesor Section ===
@@ -2512,7 +2512,7 @@ function drawFeedbackIA05(pdfDoc, page, data, startX, startY, font, fontBold) {
             borderColor: (0, pdf_lib_1.rgb)(0, 0, 0),
             borderWidth: 1,
         });
-        drawCellText(page, (_f = (_e = data.assessor) === null || _e === void 0 ? void 0 : _e.name) !== null && _f !== void 0 ? _f : "-", startX + labelWidth + colonWidth, y, valueWidth, rowHeight, font, 9, "left");
+        drawCellText(page, (_h = (_g = data.assessor) === null || _g === void 0 ? void 0 : _g.name) !== null && _h !== void 0 ? _h : "-", startX + labelWidth + colonWidth, y, valueWidth, rowHeight, font, 9, "left");
         y -= rowHeight;
         // No. Reg
         page.drawRectangle({
@@ -2541,7 +2541,7 @@ function drawFeedbackIA05(pdfDoc, page, data, startX, startY, font, fontBold) {
             borderColor: (0, pdf_lib_1.rgb)(0, 0, 0),
             borderWidth: 1,
         });
-        drawCellText(page, (_h = (_g = data.assessor) === null || _g === void 0 ? void 0 : _g.no_reg_met) !== null && _h !== void 0 ? _h : "-", startX + labelWidth + colonWidth, y, valueWidth, rowHeight, font, 9, "left");
+        drawCellText(page, (_k = (_j = data.assessor) === null || _j === void 0 ? void 0 : _j.no_reg_met) !== null && _k !== void 0 ? _k : "-", startX + labelWidth + colonWidth, y, valueWidth, rowHeight, font, 9, "left");
         y -= rowHeight;
         // Tanda tangan/Tanggal
         page.drawRectangle({
@@ -2571,10 +2571,10 @@ function drawFeedbackIA05(pdfDoc, page, data, startX, startY, font, fontBold) {
             borderWidth: 1,
         });
         // Add signature or QR code if approved
-        if ((_j = data.ia05_header) === null || _j === void 0 ? void 0 : _j.approved_assessor) {
+        if ((_l = data.ia05_header) === null || _l === void 0 ? void 0 : _l.approved_assessor) {
             const qrSize = 50;
-            yield drawSignatureOrQR(pdfDoc, page, (_k = data.assessor) === null || _k === void 0 ? void 0 : _k.signature, (0, hashids_1.getAssessorUrl)(data.assessor.id), startX + labelWidth + colonWidth + 10, y - signatureHeight + 5, qrSize);
-            drawCellText(page, (0, date_helper_1.formatDate)(data.ia05_header.updated_at), startX + labelWidth + colonWidth + qrSize + 15, y - signatureHeight / 2, valueWidth - qrSize - 15, signatureHeight, font, 9, "left");
+            yield drawSignatureOrQR(pdfDoc, page, (_m = data.assessor) === null || _m === void 0 ? void 0 : _m.signature, (0, hashids_1.getAssessorUrl)(data.assessor.id), startX + labelWidth + colonWidth + 10, y - signatureHeight + 5, qrSize);
+            drawCellText(page, (0, date_helper_1.formatDate)((_o = data.pdf_sign_date) !== null && _o !== void 0 ? _o : (_p = data.ia05_header) === null || _p === void 0 ? void 0 : _p.updated_at), startX + labelWidth + colonWidth + qrSize + 15, y - signatureHeight / 2, valueWidth - qrSize - 15, signatureHeight, font, 9, "left");
         }
         y -= signatureHeight;
         return y;
@@ -2738,7 +2738,7 @@ function drawAK03QuestionTable(pdfDoc, page, questions, startX, startY, font, fo
 }
 function drawFeedbackAK05(pdfDoc, page, data, startX, startY, rowHeight, font, fontBold) {
     return __awaiter(this, void 0, void 0, function* () {
-        var _a, _b, _c, _d, _e, _f, _g, _h, _j, _k, _l, _m;
+        var _a, _b, _c, _d, _e, _f, _g, _h, _j, _k, _l, _m, _o;
         let y = startY;
         const maxWidth = 520;
         const qrSize = 60;
@@ -2898,7 +2898,7 @@ function drawFeedbackAK05(pdfDoc, page, data, startX, startY, rowHeight, font, f
         if ((_l = data.result_ak05) === null || _l === void 0 ? void 0 : _l.approved_assessor) {
             yield drawSignatureOrQR(pdfDoc, page, (_m = data.assessor) === null || _m === void 0 ? void 0 : _m.signature, (0, hashids_1.getAssessorUrl)(data.assessor.id), rightX + rightWidth / 2 + (rightWidth / 2 / 2 - qrSize / 2), y - qrSize - 5, qrSize);
         }
-        drawCellText(page, (0, date_helper_1.formatDate)(new Date()), rightX + rightWidth / 2, y - qrSize, rightWidth / 2, rowHeight, fontBold, 9, "center");
+        drawCellText(page, (0, date_helper_1.formatDate)((_o = data.pdf_sign_date) !== null && _o !== void 0 ? _o : new Date()), rightX + rightWidth / 2, y - qrSize, rightWidth / 2, rowHeight, fontBold, 9, "center");
         y -= rowHeight * 2;
         return y;
     });

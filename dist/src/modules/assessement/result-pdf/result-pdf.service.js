@@ -25,11 +25,76 @@ const ia_05_service_1 = require("../ia-05/ia-05.service");
 const ak_05_service_1 = require("../ak-05/ak-05.service");
 const ak_03_service_1 = require("../ak-03/ak-03.service");
 const ia_02_service_1 = require("../ia-02/ia-02.service");
+const drizzle_1 = require("../../../config/drizzle");
+const schema_1 = require("../../../../drizzle/schema");
+const drizzle_orm_1 = require("drizzle-orm");
+const DAY_MS = 24 * 60 * 60 * 1000;
+function parseDateOverride(dateStr) {
+    if (!dateStr)
+        return null;
+    const parsed = new Date(`${dateStr}T12:00:00+07:00`);
+    return isNaN(parsed.getTime()) ? null : parsed;
+}
+function toValidDate(value) {
+    if (!value)
+        return null;
+    const d = value instanceof Date ? value : new Date(value);
+    return isNaN(d.getTime()) ? null : d;
+}
+function subtractDays(date, daysCount) {
+    if (!date)
+        return null;
+    return new Date(date.getTime() - daysCount * DAY_MS);
+}
+function formatDayAndDate(date) {
+    if (!date)
+        return "-";
+    return `${(0, date_helper_1.formatDay)(date)}, ${(0, date_helper_1.formatDate)(date)}`;
+}
+function resolvePdfDates(resultId_1, options_1, source_1) {
+    return __awaiter(this, arguments, void 0, function* (resultId, options, source, isPreAssessment = false) {
+        var _a, _b, _c, _d, _e, _f, _g, _h, _j, _k, _l, _m, _o, _p, _q, _r, _s;
+        let scheduleStart = toValidDate((_a = source === null || source === void 0 ? void 0 : source.schedule) === null || _a === void 0 ? void 0 : _a.start_date);
+        let scheduleEnd = toValidDate((_b = source === null || source === void 0 ? void 0 : source.schedule) === null || _b === void 0 ? void 0 : _b.end_date);
+        if (!scheduleStart || !scheduleEnd) {
+            const resultRow = yield drizzle_1.db.query.result.findFirst({
+                where: (0, drizzle_orm_1.eq)(schema_1.result.id, resultId),
+                columns: { schedule_id: true },
+            });
+            if (resultRow === null || resultRow === void 0 ? void 0 : resultRow.schedule_id) {
+                const sched = yield drizzle_1.db.query.assessmentSchedule.findFirst({
+                    where: (0, drizzle_orm_1.eq)(schema_1.assessmentSchedule.id, resultRow.schedule_id),
+                    columns: { start_date: true, end_date: true },
+                });
+                scheduleStart = scheduleStart !== null && scheduleStart !== void 0 ? scheduleStart : toValidDate(sched === null || sched === void 0 ? void 0 : sched.start_date);
+                scheduleEnd = scheduleEnd !== null && scheduleEnd !== void 0 ? scheduleEnd : toValidDate(sched === null || sched === void 0 ? void 0 : sched.end_date);
+            }
+        }
+        const fallbackStart = toValidDate(source === null || source === void 0 ? void 0 : source.created_at);
+        const fallbackEnd = (_c = toValidDate(source === null || source === void 0 ? void 0 : source.updated_at)) !== null && _c !== void 0 ? _c : fallbackStart;
+        const customDate = parseDateOverride(options === null || options === void 0 ? void 0 : options.date);
+        const customStart = parseDateOverride(options === null || options === void 0 ? void 0 : options.start_date);
+        const customEnd = parseDateOverride(options === null || options === void 0 ? void 0 : options.end_date);
+        if (isPreAssessment) {
+            const startDate = (_d = customStart !== null && customStart !== void 0 ? customStart : scheduleStart) !== null && _d !== void 0 ? _d : fallbackStart;
+            const endDate = (_f = (_e = customEnd !== null && customEnd !== void 0 ? customEnd : scheduleEnd) !== null && _e !== void 0 ? _e : startDate) !== null && _f !== void 0 ? _f : fallbackEnd;
+            const preDefault = (_g = subtractDays(startDate, 1)) !== null && _g !== void 0 ? _g : fallbackStart;
+            const docDate = customDate !== null && customDate !== void 0 ? customDate : preDefault;
+            const signDate = customDate !== null && customDate !== void 0 ? customDate : preDefault;
+            return { docDate, signDate, startDate, endDate };
+        }
+        const startDate = (_j = (_h = customStart !== null && customStart !== void 0 ? customStart : customDate) !== null && _h !== void 0 ? _h : scheduleStart) !== null && _j !== void 0 ? _j : fallbackStart;
+        const endDate = (_m = (_l = (_k = customEnd !== null && customEnd !== void 0 ? customEnd : customDate) !== null && _k !== void 0 ? _k : scheduleEnd) !== null && _l !== void 0 ? _l : startDate) !== null && _m !== void 0 ? _m : fallbackEnd;
+        const docDate = (_p = (_o = customDate !== null && customDate !== void 0 ? customDate : customStart) !== null && _o !== void 0 ? _o : scheduleStart) !== null && _p !== void 0 ? _p : fallbackStart;
+        const signDate = (_s = (_r = (_q = customDate !== null && customDate !== void 0 ? customDate : customEnd) !== null && _q !== void 0 ? _q : scheduleEnd) !== null && _r !== void 0 ? _r : docDate) !== null && _s !== void 0 ? _s : fallbackEnd;
+        return { docDate, signDate, startDate, endDate };
+    });
+}
 const BASE_MARGIN = 150;
 const ELEMENT_ROW_HEIGHT = 20;
 const headerImage = "../../public/images/kop-surat-lsp-smkn24j.png";
 class ResultPdfService {
-    static generateApl02(resultId) {
+    static generateApl02(resultId, dateOptions) {
         return __awaiter(this, void 0, void 0, function* () {
             var _a, _b, _c, _d, _e, _f, _g, _h, _j, _k, _l, _m;
             const pdfDoc = yield pdf_lib_1.PDFDocument.create();
@@ -37,6 +102,7 @@ class ResultPdfService {
             const fontBold = yield pdfDoc.embedFont(pdf_lib_1.StandardFonts.HelveticaBold);
             let { page, y } = yield (0, helper_1.createNewPage)(pdfDoc, headerImage, fontBold);
             const resultDetails = yield apl_02_service_1.APL02Service.getResultDetails(resultId);
+            const pdfDates = yield resolvePdfDates(resultId, dateOptions, resultDetails, true);
             // ==== TITLE ====
             page.drawText("FR.APL.02 - ASESMEN MANDIRI", { x: 40, y, size: 12, font: fontBold, maxWidth: 520, lineHeight: 16 });
             y -= 30;
@@ -47,7 +113,7 @@ class ResultPdfService {
                 ["TUK", ":", (_f = resultDetails === null || resultDetails === void 0 ? void 0 : resultDetails.tuk) !== null && _f !== void 0 ? _f : "-"],
                 ["Nama Assesor", ":", (_h = (_g = resultDetails === null || resultDetails === void 0 ? void 0 : resultDetails.assessor) === null || _g === void 0 ? void 0 : _g.name) !== null && _h !== void 0 ? _h : "-"],
                 ["Nama Asesee", ":", (_k = (_j = resultDetails === null || resultDetails === void 0 ? void 0 : resultDetails.assessee) === null || _j === void 0 ? void 0 : _j.name) !== null && _k !== void 0 ? _k : "-"],
-                ["Tanggal", ":", (resultDetails === null || resultDetails === void 0 ? void 0 : resultDetails.created_at) ? `${(0, date_helper_1.formatDay)(resultDetails.created_at)}, ${(0, date_helper_1.formatDate)(resultDetails.created_at)}` : "-"],
+                ["Tanggal", ":", formatDayAndDate(pdfDates.docDate)],
             ];
             y = yield (0, helper_1.drawCertificateLayout)(page, info, [132, 11, 377], 40, y, 20, font, fontBold);
             y -= 30;
@@ -67,14 +133,14 @@ class ResultPdfService {
             if (y < BASE_MARGIN + 260) {
                 ({ page, y } = yield (0, helper_1.createNewPage)(pdfDoc, headerImage, fontBold));
             }
-            y = yield (0, helper_1.drawFeedbackAPL02)(pdfDoc, page, resultDetails, 40, y, 20, font, fontBold);
+            y = yield (0, helper_1.drawFeedbackAPL02)(pdfDoc, page, Object.assign(Object.assign({}, resultDetails), { pdf_sign_date: pdfDates.signDate }), 40, y, 20, font, fontBold);
             return {
                 pdfBytes: yield pdfDoc.save(),
                 assesseeName: (_m = (_l = resultDetails.assessee) === null || _l === void 0 ? void 0 : _l.name) !== null && _m !== void 0 ? _m : "unknown",
             };
         });
     }
-    static generateIA01(resultId) {
+    static generateIA01(resultId, dateOptions) {
         return __awaiter(this, void 0, void 0, function* () {
             var _a, _b, _c, _d, _e, _f, _g, _h, _j, _k, _l, _m;
             const pdfDoc = yield pdf_lib_1.PDFDocument.create();
@@ -82,6 +148,7 @@ class ResultPdfService {
             const fontBold = yield pdfDoc.embedFont(pdf_lib_1.StandardFonts.HelveticaBold);
             let { page, y } = yield (0, helper_1.createNewPage)(pdfDoc, headerImage, fontBold);
             const resultDetails = yield ia_01_service_1.IA01Service.getResultDetails(resultId);
+            const pdfDates = yield resolvePdfDates(resultId, dateOptions, resultDetails, false);
             const groups = yield ia_01_service_1.IA01Service.getIA01Groups(resultId);
             // ==== TITLE ====
             page.drawText("FR.IA.01.CL - CEKLIS OBSERVASI AKTIVITAS DI TEMPAT KERJA ATAU TEMPAT KERJA SIMULASI", { x: 40, y, size: 12, font: fontBold, maxWidth: 520, lineHeight: 16 });
@@ -93,7 +160,7 @@ class ResultPdfService {
                 ["TUK", ":", (_f = resultDetails === null || resultDetails === void 0 ? void 0 : resultDetails.tuk) !== null && _f !== void 0 ? _f : "-"],
                 ["Nama Assesor", ":", (_h = (_g = resultDetails === null || resultDetails === void 0 ? void 0 : resultDetails.assessor) === null || _g === void 0 ? void 0 : _g.name) !== null && _h !== void 0 ? _h : "-"],
                 ["Nama Asesi", ":", (_k = (_j = resultDetails === null || resultDetails === void 0 ? void 0 : resultDetails.assessee) === null || _j === void 0 ? void 0 : _j.name) !== null && _k !== void 0 ? _k : "-"],
-                ["Tanggal", ":", (resultDetails === null || resultDetails === void 0 ? void 0 : resultDetails.created_at) ? `${(0, date_helper_1.formatDay)(resultDetails.created_at)}, ${(0, date_helper_1.formatDate)(resultDetails.created_at)}` : "-"],
+                ["Tanggal", ":", formatDayAndDate(pdfDates.docDate)],
             ];
             y = yield (0, helper_1.drawCertificateLayout)(page, info, [132, 11, 377], 40, y, 20, font, fontBold);
             // ==== LOOP GROUPS ====
@@ -121,16 +188,16 @@ class ResultPdfService {
             if (y < BASE_MARGIN + 470) {
                 ({ page, y } = yield (0, helper_1.createNewPage)(pdfDoc, headerImage, fontBold));
             }
-            y = yield (0, helper_1.drawFeedbackIA01)(pdfDoc, page, resultDetails, 40, y, 20, font, fontBold);
+            y = yield (0, helper_1.drawFeedbackIA01)(pdfDoc, page, Object.assign(Object.assign({}, resultDetails), { pdf_sign_date: pdfDates.signDate }), 40, y, 20, font, fontBold);
             return {
                 pdfBytes: yield pdfDoc.save(),
                 assesseeName: (_m = (_l = resultDetails.assessee) === null || _l === void 0 ? void 0 : _l.name) !== null && _m !== void 0 ? _m : "unknown",
             };
         });
     }
-    static generateAPL01(resultId) {
+    static generateAPL01(resultId, dateOptions) {
         return __awaiter(this, void 0, void 0, function* () {
-            var _a, _b, _c, _d, _e, _f, _g, _h, _j, _k, _l, _m;
+            var _a, _b, _c, _d, _e, _f, _g, _h, _j, _k, _l, _m, _o, _p;
             const pdfDoc = yield pdf_lib_1.PDFDocument.create();
             const font = yield pdfDoc.embedFont(pdf_lib_1.StandardFonts.Helvetica);
             const fontBold = yield pdfDoc.embedFont(pdf_lib_1.StandardFonts.HelveticaBold);
@@ -140,6 +207,7 @@ class ResultPdfService {
             let { page, y } = yield (0, helper_1.createNewPage)(pdfDoc, headerImage, fontBold);
             // Fetch data
             const resultDetails = yield apl_01_service_1.APL1Service.getResultDetails(resultId);
+            const pdfDates = yield resolvePdfDates(resultId, dateOptions, { schedule: resultDetails === null || resultDetails === void 0 ? void 0 : resultDetails.schedule, created_at: (_a = resultDetails === null || resultDetails === void 0 ? void 0 : resultDetails.resultDoc) === null || _a === void 0 ? void 0 : _a.created_at, updated_at: (_b = resultDetails === null || resultDetails === void 0 ? void 0 : resultDetails.resultDoc) === null || _b === void 0 ? void 0 : _b.updated_at }, true);
             const assessee = yield asseessee_service_1.AssesseeService.getAssesseeById(resultDetails === null || resultDetails === void 0 ? void 0 : resultDetails.id);
             let gender = resultDetails === null || resultDetails === void 0 ? void 0 : resultDetails.gender.toLowerCase();
             if (gender === "female") {
@@ -183,8 +251,8 @@ class ResultPdfService {
             y -= 20;
             // ==== INFO SKEMA ====
             const info = [
-                ["Judul", ":", (_c = (_b = (_a = resultDetails === null || resultDetails === void 0 ? void 0 : resultDetails.assessment) === null || _a === void 0 ? void 0 : _a.occupation) === null || _b === void 0 ? void 0 : _b.name) !== null && _c !== void 0 ? _c : "-"],
-                ["Nomor", ":", (_e = (_d = resultDetails === null || resultDetails === void 0 ? void 0 : resultDetails.assessment) === null || _d === void 0 ? void 0 : _d.code) !== null && _e !== void 0 ? _e : "-"],
+                ["Judul", ":", (_e = (_d = (_c = resultDetails === null || resultDetails === void 0 ? void 0 : resultDetails.assessment) === null || _c === void 0 ? void 0 : _c.occupation) === null || _d === void 0 ? void 0 : _d.name) !== null && _e !== void 0 ? _e : "-"],
+                ["Nomor", ":", (_g = (_f = resultDetails === null || resultDetails === void 0 ? void 0 : resultDetails.assessment) === null || _f === void 0 ? void 0 : _f.code) !== null && _g !== void 0 ? _g : "-"],
                 ["Tujuan Asesmen", ":", `Sertifikasi`],
                 ["Tujuan Asesmen", ":", `Pengakuan Kompetensi Terkini (PKT)`],
                 ["Tujuan Asesmen", ":", `Rekognisi Pembelajaran Lampau (RPL)`],
@@ -196,7 +264,7 @@ class ResultPdfService {
             y -= 10;
             drawSchemeTableHeader(page, y, resultDetails === null || resultDetails === void 0 ? void 0 : resultDetails.assessment, fontBold, FONTS.s, (0, pdf_lib_1.rgb)(0, 0, 0));
             y -= 60;
-            ({ page, y } = yield drawUnitTable(page, pdfDoc, y, ((_f = resultDetails === null || resultDetails === void 0 ? void 0 : resultDetails.assessment) === null || _f === void 0 ? void 0 : _f.uc_apl02s) || [], font, fontBold, FONTS.s, (0, pdf_lib_1.rgb)(0, 0, 0)));
+            ({ page, y } = yield drawUnitTable(page, pdfDoc, y, ((_h = resultDetails === null || resultDetails === void 0 ? void 0 : resultDetails.assessment) === null || _h === void 0 ? void 0 : _h.uc_apl02s) || [], font, fontBold, FONTS.s, (0, pdf_lib_1.rgb)(0, 0, 0)));
             // === PAGE BREAK ===
             ({ page, y } = yield (0, helper_1.createNewPage)(pdfDoc, headerImage, fontBold));
             // ==== SECTION 3 ====
@@ -205,22 +273,22 @@ class ResultPdfService {
             page.drawText("3.1. Bukti Persyaratan Dasar Pemohon", { x: 40, y, size: FONTS.s, font: fontBold });
             y -= 10;
             y = yield (0, helper_1.drawChecklistTable)(page, [
-                Object.assign({ label: "Rapor Semester 1 s.d. 5" }, docStatus((_g = resultDetails.resultDoc) === null || _g === void 0 ? void 0 : _g.school_report_card)),
-                Object.assign({ label: "Sertifikat Praktek Kerja Lapangan (PKL)" }, docStatus((_h = resultDetails.resultDoc) === null || _h === void 0 ? void 0 : _h.field_work_practice_certificate)),
+                Object.assign({ label: "Rapor Semester 1 s.d. 5" }, docStatus((_j = resultDetails.resultDoc) === null || _j === void 0 ? void 0 : _j.school_report_card)),
+                Object.assign({ label: "Sertifikat Praktek Kerja Lapangan (PKL)" }, docStatus((_k = resultDetails.resultDoc) === null || _k === void 0 ? void 0 : _k.field_work_practice_certificate)),
             ], 40, y, 20, font, fontIcon);
             y -= 25;
             page.drawText("3.2. Bukti Administratif", { x: 40, y, size: FONTS.s, font: fontBold });
             y -= 10;
             y = yield (0, helper_1.drawChecklistTable)(page, [
-                Object.assign({ label: "Kartu Pelajar" }, docStatus((_j = resultDetails.resultDoc) === null || _j === void 0 ? void 0 : _j.student_card)),
-                Object.assign({ label: "Kartu Keluarga" }, docStatus((_k = resultDetails.resultDoc) === null || _k === void 0 ? void 0 : _k.family_card)),
-                Object.assign({ label: "Foto" }, docStatus((_l = resultDetails.resultDoc) === null || _l === void 0 ? void 0 : _l.id_card)),
+                Object.assign({ label: "Kartu Pelajar" }, docStatus((_l = resultDetails.resultDoc) === null || _l === void 0 ? void 0 : _l.student_card)),
+                Object.assign({ label: "Kartu Keluarga" }, docStatus((_m = resultDetails.resultDoc) === null || _m === void 0 ? void 0 : _m.family_card)),
+                Object.assign({ label: "Foto" }, docStatus((_o = resultDetails.resultDoc) === null || _o === void 0 ? void 0 : _o.id_card)),
             ], 40, y, 20, font, fontIcon);
             y -= 20;
-            yield (0, helper_1.drawSignatureAPL01)(pdfDoc, page, resultDetails, 40, y, 20, font, fontBold);
+            yield (0, helper_1.drawSignatureAPL01)(pdfDoc, page, Object.assign(Object.assign({}, resultDetails), { pdf_sign_date: pdfDates.signDate }), 40, y, 20, font, fontBold);
             return {
                 pdfBytes: yield pdfDoc.save(),
-                assesseeName: (_m = resultDetails.full_name) !== null && _m !== void 0 ? _m : "unknown",
+                assesseeName: (_p = resultDetails.full_name) !== null && _p !== void 0 ? _p : "unknown",
             };
             function drawSchemeTableHeader(page, y, data, fontBold, fontSize, color) {
                 const w = page.getWidth() - 80;
@@ -274,14 +342,15 @@ class ResultPdfService {
             }
         });
     }
-    static generateAK01(resultId) {
+    static generateAK01(resultId, dateOptions) {
         return __awaiter(this, void 0, void 0, function* () {
-            var _a, _b, _c, _d, _e, _f, _g, _h, _j, _k, _l, _m, _o, _p, _q, _r;
+            var _a, _b, _c, _d, _e, _f, _g, _h, _j, _k, _l, _m, _o, _p;
             const pdfDoc = yield pdf_lib_1.PDFDocument.create();
             const font = yield pdfDoc.embedFont(pdf_lib_1.StandardFonts.Helvetica);
             const fontBold = yield pdfDoc.embedFont(pdf_lib_1.StandardFonts.HelveticaBold);
             let { page, y } = yield (0, helper_1.createNewPage)(pdfDoc, headerImage, fontBold);
             const resultDetails = yield ak_01_service_1.AK01Service.getDataForAK01(resultId);
+            const pdfDates = yield resolvePdfDates(resultId, dateOptions, resultDetails, true);
             // === TITLE ===
             page.drawText("FR.AK.01 - PERSETUJUAN ASESMEN DAN KERAHASIAAN", {
                 x: 40, y, size: 11, font: fontBold
@@ -334,7 +403,7 @@ class ResultPdfService {
                 ["TUK", ":", (_g = resultDetails === null || resultDetails === void 0 ? void 0 : resultDetails.tuk) !== null && _g !== void 0 ? _g : "-"],
                 ["Nama Asesor", ":", (_j = (_h = resultDetails === null || resultDetails === void 0 ? void 0 : resultDetails.assessor) === null || _h === void 0 ? void 0 : _h.name) !== null && _j !== void 0 ? _j : "-"],
                 ["Nama Asesi", ":", (_l = (_k = resultDetails === null || resultDetails === void 0 ? void 0 : resultDetails.assessee) === null || _k === void 0 ? void 0 : _k.name) !== null && _l !== void 0 ? _l : "-"],
-                ["Tanggal", ":", (resultDetails === null || resultDetails === void 0 ? void 0 : resultDetails.created_at) ? `${(0, date_helper_1.formatDay)(resultDetails.created_at)}, ${(0, date_helper_1.formatDate)(resultDetails.created_at)}` : "-"],
+                ["Tanggal", ":", formatDayAndDate(pdfDates.docDate)],
             ];
             for (const row of detailData) {
                 let x = 40;
@@ -400,16 +469,12 @@ class ResultPdfService {
             }
             y -= evidenceBoxHeight;
             // === PELAKSANAAN ASESMEN ===
-            const startDate = ((_m = resultDetails === null || resultDetails === void 0 ? void 0 : resultDetails.schedule) === null || _m === void 0 ? void 0 : _m.start_date)
-                ? `${(0, date_helper_1.formatDay)(resultDetails.schedule.start_date)}, ${(0, date_helper_1.formatDate)(resultDetails.schedule.start_date)}`
-                : "-";
-            const endDate = ((_o = resultDetails === null || resultDetails === void 0 ? void 0 : resultDetails.schedule) === null || _o === void 0 ? void 0 : _o.end_date)
-                ? `${(0, date_helper_1.formatDay)(resultDetails.schedule.end_date)}, ${(0, date_helper_1.formatDate)(resultDetails.schedule.end_date)}`
-                : "-";
+            const startDate = formatDayAndDate(pdfDates.startDate);
+            const endDate = formatDayAndDate(pdfDates.endDate);
             const scheduleData = [
                 ["Hari / Tanggal", ":", `${startDate} s.d. ${endDate}`],
                 ["Waktu", ":", "Pukul 07.00 s.d. 17.00 WIB"],
-                ["TUK", ":", (_p = resultDetails === null || resultDetails === void 0 ? void 0 : resultDetails.tuk) !== null && _p !== void 0 ? _p : "-"],
+                ["TUK", ":", (_m = resultDetails === null || resultDetails === void 0 ? void 0 : resultDetails.tuk) !== null && _m !== void 0 ? _m : "-"],
             ];
             // Header "Pelaksanaan asesmen disepakati pada"
             const scheduleHeaderHeight = 60;
@@ -437,14 +502,14 @@ class ResultPdfService {
             if (y < BASE_MARGIN * 2 + 100) {
                 ({ page, y } = yield (0, helper_1.createNewPage)(pdfDoc, headerImage, fontBold));
             }
-            y = yield (0, helper_1.drawFeedbackAK01)(pdfDoc, page, resultDetails, 40, y, font, fontBold);
+            y = yield (0, helper_1.drawFeedbackAK01)(pdfDoc, page, Object.assign(Object.assign({}, resultDetails), { pdf_sign_date: pdfDates.signDate }), 40, y, font, fontBold);
             return {
                 pdfBytes: yield pdfDoc.save(),
-                assesseeName: (_r = (_q = resultDetails.assessee) === null || _q === void 0 ? void 0 : _q.name) !== null && _r !== void 0 ? _r : "unknown",
+                assesseeName: (_p = (_o = resultDetails.assessee) === null || _o === void 0 ? void 0 : _o.name) !== null && _p !== void 0 ? _p : "unknown",
             };
         });
     }
-    static generateAK02(resultId) {
+    static generateAK02(resultId, dateOptions) {
         return __awaiter(this, void 0, void 0, function* () {
             var _a, _b, _c, _d, _e, _f, _g, _h, _j, _k, _l, _m;
             const pdfDoc = yield pdf_lib_1.PDFDocument.create();
@@ -452,6 +517,7 @@ class ResultPdfService {
             const fontBold = yield pdfDoc.embedFont(pdf_lib_1.StandardFonts.HelveticaBold);
             let { page, y } = yield (0, helper_1.createNewPage)(pdfDoc, headerImage, fontBold);
             const resultDetails = yield ak_02_service_1.AK02Service.getResultDetails(resultId);
+            const pdfDates = yield resolvePdfDates(resultId, dateOptions, resultDetails, false);
             // === TITLE ===
             page.drawText("FR.AK.02 - REKAMAN ASESMEN KOMPETENSI", {
                 x: 40, y, size: 11, font: fontBold
@@ -464,23 +530,8 @@ class ResultPdfService {
                 ["TUK", ":", (_f = resultDetails === null || resultDetails === void 0 ? void 0 : resultDetails.tuk) !== null && _f !== void 0 ? _f : "-"],
                 ["Nama Asesor", ":", (_h = (_g = resultDetails === null || resultDetails === void 0 ? void 0 : resultDetails.assessor) === null || _g === void 0 ? void 0 : _g.name) !== null && _h !== void 0 ? _h : "-"],
                 ["Nama Asesi", ":", (_k = (_j = resultDetails === null || resultDetails === void 0 ? void 0 : resultDetails.assessee) === null || _j === void 0 ? void 0 : _j.name) !== null && _k !== void 0 ? _k : "-"],
-                ["Mulai", ":", new Date(resultDetails === null || resultDetails === void 0 ? void 0 : resultDetails.created_at)
-                        .toLocaleDateString("id-ID", {
-                        weekday: "long",
-                        day: "numeric",
-                        month: "long",
-                        year: "numeric",
-                        timeZone: "UTC"
-                    })
-                ],
-                ["Selesai", ":", new Date(resultDetails === null || resultDetails === void 0 ? void 0 : resultDetails.updated_at)
-                        .toLocaleDateString("id-ID", {
-                        weekday: "long",
-                        day: "numeric",
-                        month: "long",
-                        year: "numeric",
-                        timeZone: "UTC"
-                    })],
+                ["Mulai", ":", formatDayAndDate(pdfDates.startDate)],
+                ["Selesai", ":", formatDayAndDate(pdfDates.endDate)],
             ];
             y = yield (0, helper_1.drawCertificateLayoutAK02)(page, info, [132, 11, 377], 40, y, 20, font, fontBold);
             y -= 20;
@@ -511,14 +562,14 @@ class ResultPdfService {
             if (y < BASE_MARGIN * 2) {
                 ({ page, y } = yield (0, helper_1.createNewPage)(pdfDoc, headerImage, fontBold));
             }
-            y = yield (0, helper_1.drawFeedbackAK02)(pdfDoc, page, resultDetails, 40, y, font, fontBold);
+            y = yield (0, helper_1.drawFeedbackAK02)(pdfDoc, page, Object.assign(Object.assign({}, resultDetails), { pdf_sign_date: pdfDates.signDate }), 40, y, font, fontBold);
             return {
                 pdfBytes: yield pdfDoc.save(),
                 assesseeName: (_m = (_l = resultDetails.assessee) === null || _l === void 0 ? void 0 : _l.name) !== null && _m !== void 0 ? _m : "unknown",
             };
         });
     }
-    static generateIA02(resultId) {
+    static generateIA02(resultId, dateOptions) {
         return __awaiter(this, void 0, void 0, function* () {
             var _a, _b, _c, _d, _e, _f, _g, _h;
             const pdfDoc = yield pdf_lib_1.PDFDocument.create();
@@ -529,6 +580,7 @@ class ResultPdfService {
             if (!resultDetails) {
                 throw new Error('IA02 data not found');
             }
+            const pdfDates = yield resolvePdfDates(resultId, dateOptions, resultDetails, false);
             page.drawText("FR.IA.02. TPD - TUGAS PRAKTIK DEMONSTRASI", { x: 40, y, size: 12, font: fontBold, maxWidth: 520, lineHeight: 16 });
             y -= 30;
             // ==== INFO SKEMA ====
@@ -538,7 +590,7 @@ class ResultPdfService {
                 ["Nomor", ":", (_c = assessment === null || assessment === void 0 ? void 0 : assessment.code) !== null && _c !== void 0 ? _c : "-"],
                 ["TUK", ":", (_d = resultDetails.tuk) !== null && _d !== void 0 ? _d : "-"],
                 ["Nama Asesor", ":", (_f = (_e = resultDetails.assessor) === null || _e === void 0 ? void 0 : _e.name) !== null && _f !== void 0 ? _f : "-"],
-                ["Tanggal", ":", resultDetails.created_at ? `${(0, date_helper_1.formatDay)(new Date(resultDetails.created_at))}, ${(0, date_helper_1.formatDate)(new Date(resultDetails.created_at))}` : "-"],
+                ["Tanggal", ":", formatDayAndDate(pdfDates.docDate)],
             ];
             y = yield (0, helper_1.drawCertificateLayout)(page, info, [132, 11, 377], 40, y, 20, font, fontBold);
             y -= 30;
@@ -546,14 +598,14 @@ class ResultPdfService {
             if (y < BASE_MARGIN + 200) {
                 ({ page, y } = yield (0, helper_1.createNewPage)(pdfDoc, headerImage, fontBold));
             }
-            y = yield (0, helper_1.drawFeedbackIA02)(pdfDoc, page, resultDetails, 40, y, font, fontBold);
+            y = yield (0, helper_1.drawFeedbackIA02)(pdfDoc, page, Object.assign(Object.assign({}, resultDetails), { pdf_sign_date: pdfDates.signDate }), 40, y, font, fontBold);
             return {
                 pdfBytes: yield pdfDoc.save(),
                 assesseeName: (_h = (_g = resultDetails.assessee) === null || _g === void 0 ? void 0 : _g.name) !== null && _h !== void 0 ? _h : "unknown",
             };
         });
     }
-    static generateIA03(resultId) {
+    static generateIA03(resultId, dateOptions) {
         return __awaiter(this, void 0, void 0, function* () {
             var _a, _b, _c, _d, _e, _f, _g, _h, _j, _k, _l, _m, _o, _p, _q, _r;
             const pdfDoc = yield pdf_lib_1.PDFDocument.create();
@@ -561,6 +613,7 @@ class ResultPdfService {
             const fontBold = yield pdfDoc.embedFont(pdf_lib_1.StandardFonts.HelveticaBold);
             let { page, y } = yield (0, helper_1.createNewPage)(pdfDoc, headerImage, fontBold);
             const resultDetails = yield ia_03_service_1.IA03Service.getResultDetails(resultId);
+            const pdfDates = yield resolvePdfDates(resultId, dateOptions, resultDetails, false);
             const groups = yield ia_03_service_1.IA03Service.getIA03Groups(resultId);
             // ==== TITLE ====
             page.drawText("FR.IA.03 - PERTANYAAN UNTUK MENDUKUNG OBSERVASI", { x: 40, y, size: 12, font: fontBold, maxWidth: 520, lineHeight: 16 });
@@ -572,7 +625,7 @@ class ResultPdfService {
                 ["TUK", ":", (_f = resultDetails === null || resultDetails === void 0 ? void 0 : resultDetails.tuk) !== null && _f !== void 0 ? _f : "-"],
                 ["Nama Asesor", ":", (_h = (_g = resultDetails === null || resultDetails === void 0 ? void 0 : resultDetails.assessor) === null || _g === void 0 ? void 0 : _g.name) !== null && _h !== void 0 ? _h : "-"],
                 ["Nama Asesi", ":", (_k = (_j = resultDetails === null || resultDetails === void 0 ? void 0 : resultDetails.assessee) === null || _j === void 0 ? void 0 : _j.name) !== null && _k !== void 0 ? _k : "-"],
-                ["Tanggal", ":", (resultDetails === null || resultDetails === void 0 ? void 0 : resultDetails.created_at) ? `${(0, date_helper_1.formatDay)(resultDetails.created_at)}, ${(0, date_helper_1.formatDate)(resultDetails.created_at)}` : "-"],
+                ["Tanggal", ":", formatDayAndDate(pdfDates.docDate)],
             ];
             y = yield (0, helper_1.drawCertificateLayout)(page, info, [132, 11, 377], 40, y, 20, font, fontBold);
             y -= 20;
@@ -752,14 +805,14 @@ class ResultPdfService {
             if (y < BASE_MARGIN + 470) {
                 ({ page, y } = yield (0, helper_1.createNewPage)(pdfDoc, headerImage, fontBold));
             }
-            y = yield (0, helper_1.drawFeedbackIA03)(pdfDoc, page, resultDetails, 40, y, 20, font, fontBold);
+            y = yield (0, helper_1.drawFeedbackIA03)(pdfDoc, page, Object.assign(Object.assign({}, resultDetails), { pdf_sign_date: pdfDates.signDate }), 40, y, 20, font, fontBold);
             return {
                 pdfBytes: yield pdfDoc.save(),
                 assesseeName: (_r = (_q = resultDetails.assessee) === null || _q === void 0 ? void 0 : _q.name) !== null && _r !== void 0 ? _r : "unknown",
             };
         });
     }
-    static generateIA05(resultId) {
+    static generateIA05(resultId, dateOptions) {
         return __awaiter(this, void 0, void 0, function* () {
             var _a, _b, _c, _d, _e, _f, _g, _h, _j, _k, _l, _m;
             const pdfDoc = yield pdf_lib_1.PDFDocument.create();
@@ -767,6 +820,7 @@ class ResultPdfService {
             const fontBold = yield pdfDoc.embedFont(pdf_lib_1.StandardFonts.HelveticaBold);
             let { page, y } = yield (0, helper_1.createNewPage)(pdfDoc, headerImage, fontBold);
             const resultDetails = yield ia_05_service_1.IA05Service.getResultDetails(resultId);
+            const pdfDates = yield resolvePdfDates(resultId, dateOptions, resultDetails, false);
             const ia05Answers = yield ia_05_service_1.IA05Service.getAssesseeAnswers(resultId);
             // ==== TITLE ====
             page.drawText("FR.IA.05.C. LEMBAR JAWABAN PILIHAN GANDA", { x: 40, y, size: 12, font: fontBold, maxWidth: 520, lineHeight: 16 });
@@ -778,7 +832,7 @@ class ResultPdfService {
                 ["TUK", ":", (_f = resultDetails === null || resultDetails === void 0 ? void 0 : resultDetails.tuk) !== null && _f !== void 0 ? _f : "-"],
                 ["Nama Assesor", ":", (_h = (_g = resultDetails === null || resultDetails === void 0 ? void 0 : resultDetails.assessor) === null || _g === void 0 ? void 0 : _g.name) !== null && _h !== void 0 ? _h : "-"],
                 ["Nama Asesi", ":", (_k = (_j = resultDetails === null || resultDetails === void 0 ? void 0 : resultDetails.assessee) === null || _j === void 0 ? void 0 : _j.name) !== null && _k !== void 0 ? _k : "-"],
-                ["Tanggal", ":", (resultDetails === null || resultDetails === void 0 ? void 0 : resultDetails.created_at) ? `${(0, date_helper_1.formatDay)(resultDetails.created_at)}, ${(0, date_helper_1.formatDate)(resultDetails.created_at)}` : "-"],
+                ["Tanggal", ":", formatDayAndDate(pdfDates.docDate)],
             ];
             y = yield (0, helper_1.drawCertificateLayout)(page, info, [132, 11, 377], 40, y, 20, font, fontBold);
             y -= 30;
@@ -789,14 +843,14 @@ class ResultPdfService {
             if (y < BASE_MARGIN + 200) {
                 ({ page, y } = yield (0, helper_1.createNewPage)(pdfDoc, headerImage, fontBold));
             }
-            y = yield (0, helper_1.drawFeedbackIA05)(pdfDoc, page, resultDetails, 40, y, font, fontBold);
+            y = yield (0, helper_1.drawFeedbackIA05)(pdfDoc, page, Object.assign(Object.assign({}, resultDetails), { pdf_sign_date: pdfDates.signDate }), 40, y, font, fontBold);
             return {
                 pdfBytes: yield pdfDoc.save(),
                 assesseeName: (_m = (_l = resultDetails.assessee) === null || _l === void 0 ? void 0 : _l.name) !== null && _m !== void 0 ? _m : "unknown",
             };
         });
     }
-    static generateAK03(resultId) {
+    static generateAK03(resultId, dateOptions) {
         return __awaiter(this, void 0, void 0, function* () {
             var _a, _b, _c, _d, _e, _f, _g, _h;
             const pdfDoc = yield pdf_lib_1.PDFDocument.create();
@@ -807,6 +861,7 @@ class ResultPdfService {
             if (!resultDetails) {
                 throw new Error('AK03 data not found');
             }
+            const pdfDates = yield resolvePdfDates(resultId, dateOptions, resultDetails, false);
             page.drawText("FR.AK.03. UMPAN BALIK DAN CATATAN ASESMEN", { x: 40, y, size: 12, font: fontBold, maxWidth: 520, lineHeight: 16 });
             y -= 30;
             // ==== INFO SKEMA ====
@@ -816,7 +871,7 @@ class ResultPdfService {
                 ["Nomor", ":", (_c = assessment === null || assessment === void 0 ? void 0 : assessment.code) !== null && _c !== void 0 ? _c : "-"],
                 ["TUK", ":", (_d = resultDetails.tuk) !== null && _d !== void 0 ? _d : "-"],
                 ["Nama Asesor", ":", (_f = (_e = resultDetails.assessor) === null || _e === void 0 ? void 0 : _e.name) !== null && _f !== void 0 ? _f : "-"],
-                ["Tanggal", ":", resultDetails.created_at ? `${(0, date_helper_1.formatDay)(new Date(resultDetails.created_at))}, ${(0, date_helper_1.formatDate)(new Date(resultDetails.created_at))}` : "-"],
+                ["Tanggal", ":", formatDayAndDate(pdfDates.docDate)],
             ];
             y = yield (0, helper_1.drawCertificateLayout)(page, info, [132, 11, 377], 40, y, 20, font, fontBold);
             y -= 30;
@@ -827,7 +882,7 @@ class ResultPdfService {
             };
         });
     }
-    static generateAK05(resultId) {
+    static generateAK05(resultId, dateOptions) {
         return __awaiter(this, void 0, void 0, function* () {
             var _a, _b, _c, _d, _e, _f, _g, _h, _j, _k;
             const pdfDoc = yield pdf_lib_1.PDFDocument.create();
@@ -838,6 +893,7 @@ class ResultPdfService {
             if (!resultDetails) {
                 throw new Error('AK05 data not found');
             }
+            const pdfDates = yield resolvePdfDates(resultId, dateOptions, resultDetails.result, false);
             // ==== TITLE ====
             page.drawText("FR.AK.05. LAPORAN ASESMEN", { x: 40, y, size: 12, font: fontBold, maxWidth: 520, lineHeight: 16 });
             y -= 30;
@@ -848,7 +904,7 @@ class ResultPdfService {
                 ["Nomor", ":", (_c = assessment === null || assessment === void 0 ? void 0 : assessment.code) !== null && _c !== void 0 ? _c : "-"],
                 ["TUK", ":", (_d = resultDetails.result.tuk) !== null && _d !== void 0 ? _d : "-"],
                 ["Nama Asesor", ":", (_f = (_e = resultDetails.result.assessor) === null || _e === void 0 ? void 0 : _e.name) !== null && _f !== void 0 ? _f : "-"],
-                ["Tanggal", ":", resultDetails.result.created_at ? `${(0, date_helper_1.formatDay)(new Date(resultDetails.result.created_at))}, ${(0, date_helper_1.formatDate)(new Date(resultDetails.result.created_at))}` : "-"],
+                ["Tanggal", ":", formatDayAndDate(pdfDates.docDate)],
             ];
             y = yield (0, helper_1.drawCertificateLayout)(page, info, [132, 11, 377], 40, y, 20, font, fontBold);
             y -= 30;
@@ -895,7 +951,7 @@ class ResultPdfService {
             if (y < BASE_MARGIN + 300) {
                 ({ page, y } = yield (0, helper_1.createNewPage)(pdfDoc, headerImage, fontBold));
             }
-            y = yield (0, helper_1.drawFeedbackAK05)(pdfDoc, page, resultDetails.result, 40, y, 20, font, fontBold);
+            y = yield (0, helper_1.drawFeedbackAK05)(pdfDoc, page, Object.assign(Object.assign({}, resultDetails.result), { pdf_sign_date: pdfDates.signDate }), 40, y, 20, font, fontBold);
             return {
                 pdfBytes: yield pdfDoc.save(),
                 assesseeName: (_k = (_j = resultDetails.result.assessee) === null || _j === void 0 ? void 0 : _j.name) !== null && _k !== void 0 ? _k : "unknown",

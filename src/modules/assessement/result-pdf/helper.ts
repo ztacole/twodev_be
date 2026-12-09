@@ -707,7 +707,7 @@ export async function drawFeedbackAPL02(
             qrSize
         );
     }
-    drawCellText(page, formatDate(data.apl02_header.updated_at), rowX, y - qrSize, rightSectionWidth * 2 / 3, rowHeight, fontBold, 9, "center");
+    drawCellText(page, formatDate(data.pdf_sign_date ?? data.apl02_header?.updated_at), rowX, y - qrSize, rightSectionWidth * 2 / 3, rowHeight, fontBold, 9, "center");
 
     rowX = rightSectionX;
     y -= rowHeight * 4;
@@ -807,7 +807,7 @@ export async function drawFeedbackAPL02(
             qrSize
         );
     }
-    drawCellText(page, formatDate(data.apl02_header.updated_at), rowX, y - qrSize, rightSectionWidth * 2 / 3, rowHeight, fontBold, 9, "center");
+    drawCellText(page, formatDate(data.pdf_sign_date ?? data.apl02_header?.updated_at), rowX, y - qrSize, rightSectionWidth * 2 / 3, rowHeight, fontBold, 9, "center");
 
     rowX = rightSectionX;
     y -= rowHeight * 4;
@@ -1217,7 +1217,7 @@ async function drawFeedbackIA01(
             qrSize
         );
     }
-    drawCellText(page, formatDate(data.ia01_header.updated_at), rowX, y - qrSize, rightSectionWidth * 2 / 3, rowHeight, fontBold, 9, "center");
+    drawCellText(page, formatDate(data.pdf_sign_date ?? data.ia01_header?.updated_at), rowX, y - qrSize, rightSectionWidth * 2 / 3, rowHeight, fontBold, 9, "center");
 
     rowX = rightSectionX;
     y -= rowHeight * 4;
@@ -1317,7 +1317,7 @@ async function drawFeedbackIA01(
             qrSize
         );
     }
-    drawCellText(page, formatDate(data.ia01_header.updated_at), rowX, y - qrSize, rightSectionWidth * 2 / 3, rowHeight, fontBold, 9, "center");
+    drawCellText(page, formatDate(data.pdf_sign_date ?? data.ia01_header?.updated_at), rowX, y - qrSize, rightSectionWidth * 2 / 3, rowHeight, fontBold, 9, "center");
 
     rowX = rightSectionX;
     y -= rowHeight * 4;
@@ -1633,7 +1633,7 @@ async function drawFeedbackAK02(
             qrSize
         );
     }
-    drawCellText(page, formatDate(data.ak02_headers.updated_at), rowX, y - qrSize, tableWidth * 2 / 3, rowHeight, fontBold, 9, "center");
+    drawCellText(page, formatDate(data.pdf_sign_date ?? data.ak02_headers?.updated_at), rowX, y - qrSize, tableWidth * 2 / 3, rowHeight, fontBold, 9, "center");
     rowX = startX;
     y -= rowHeight * 4;
 
@@ -1732,7 +1732,7 @@ async function drawFeedbackAK02(
             qrSize
         );
     }
-    drawCellText(page, formatDate(data.ak02_headers.updated_at), rowX, y - qrSize, tableWidth * 2 / 3, rowHeight, fontBold, 9, "center");
+    drawCellText(page, formatDate(data.pdf_sign_date ?? data.ak02_headers?.updated_at), rowX, y - qrSize, tableWidth * 2 / 3, rowHeight, fontBold, 9, "center");
     rowX = startX;
     y -= rowHeight * 4;
 
@@ -1891,7 +1891,7 @@ async function drawSignatureAPL01(
             qrSize
         );
     }
-    drawCellText(page, formatDate(data.resultDoc.updated_at), rowX, y - qrSize, rightSectionWidth * 2 / 3, rowHeight, fontBold, 9, "center");
+    drawCellText(page, formatDate(data.pdf_sign_date ?? data.resultDoc?.updated_at), rowX, y - qrSize, rightSectionWidth * 2 / 3, rowHeight, fontBold, 9, "center");
 
     rowX = rightSectionX;
     y -= rowHeight * 4;
@@ -1966,7 +1966,7 @@ async function drawSignatureAPL01(
             qrSize
         );
     }
-    drawCellText(page, formatDate(data.resultDoc.updated_at), rowX, y - qrSize, rightSectionWidth * 2 / 3, rowHeight, fontBold, 9, "center");
+    drawCellText(page, formatDate(data.pdf_sign_date ?? data.resultDoc?.updated_at), rowX, y - qrSize, rightSectionWidth * 2 / 3, rowHeight, fontBold, 9, "center");
 
     rowX = rightSectionX;
     y -= rowHeight * 4;
@@ -2117,7 +2117,7 @@ async function drawFeedbackAK01(
             qrSize
         );
     }
-    drawCellText(page, `Tanda Tangan / ${formatDate(data.ak01_header.updated_at)}`, startX, y - signatureHeight + 5, halfWidth, rowHeight, font, 8, "center");
+    drawCellText(page, `Tanda Tangan / ${formatDate(data.pdf_sign_date ?? data.ak01_header?.updated_at)}`, startX, y - signatureHeight + 5, halfWidth, rowHeight, font, 8, "center");
 
     // Asesi signature
     page.drawRectangle({
@@ -2141,7 +2141,7 @@ async function drawFeedbackAK01(
             qrSize
         );
     }
-    drawCellText(page, `Tanda Tangan / ${formatDate(data.ak01_header.updated_at)}`, startX + halfWidth, y - signatureHeight + 5, halfWidth, rowHeight, font, 8, "center");
+    drawCellText(page, `Tanda Tangan / ${formatDate(data.pdf_sign_date ?? data.ak01_header?.updated_at)}`, startX + halfWidth, y - signatureHeight + 5, halfWidth, rowHeight, font, 8, "center");
 
     y -= signatureHeight;
 
@@ -2273,7 +2273,7 @@ async function drawFeedbackIA02(
             y - signatureHeight + 5,
             qrSize
         );
-        drawCellText(page, formatDate(data.ia02_header.updated_at), startX + labelWidth + colonWidth + qrSize + 15, y - signatureHeight / 2, valueWidth - qrSize - 15, signatureHeight, font, 9, "left");
+        drawCellText(page, formatDate(data.pdf_sign_date ?? data.ia02_header?.updated_at), startX + labelWidth + colonWidth + qrSize + 15, y - signatureHeight / 2, valueWidth - qrSize - 15, signatureHeight, font, 9, "left");
     }
 
     y -= signatureHeight;
@@ -2419,7 +2419,7 @@ async function drawFeedbackIA02(
             y - signatureHeight + 5,
             qrSize
         );
-        drawCellText(page, formatDate(data.ia02_header.updated_at), startX + labelWidth + colonWidth + qrSize + 15, y - signatureHeight / 2, valueWidth - qrSize - 15, signatureHeight, font, 9, "left");
+        drawCellText(page, formatDate(data.pdf_sign_date ?? data.ia02_header?.updated_at), startX + labelWidth + colonWidth + qrSize + 15, y - signatureHeight / 2, valueWidth - qrSize - 15, signatureHeight, font, 9, "left");
     }
 
     y -= signatureHeight;
@@ -2556,7 +2556,7 @@ async function drawFeedbackIA03(
             qrSize
         );
     }
-    drawCellText(page, formatDate(data.ia03_header?.updated_at), rowX, y - qrSize, rightSectionWidth * 2 / 3, rowHeight, fontBold, 9, "center");
+    drawCellText(page, formatDate(data.pdf_sign_date ?? data.ia03_header?.updated_at), rowX, y - qrSize, rightSectionWidth * 2 / 3, rowHeight, fontBold, 9, "center");
 
     rowX = rightSectionX;
     y -= rowHeight * 4;
@@ -2656,7 +2656,7 @@ async function drawFeedbackIA03(
             qrSize
         );
     }
-    drawCellText(page, formatDate(data.ia03_header?.updated_at), rowX, y - qrSize, rightSectionWidth * 2 / 3, rowHeight, fontBold, 9, "center");
+    drawCellText(page, formatDate(data.pdf_sign_date ?? data.ia03_header?.updated_at), rowX, y - qrSize, rightSectionWidth * 2 / 3, rowHeight, fontBold, 9, "center");
 
     rowX = rightSectionX;
     y -= rowHeight * 4;
@@ -3147,7 +3147,7 @@ async function drawFeedbackIA05(
             y - signatureHeight + 5,
             qrSize
         );
-        drawCellText(page, formatDate(data.ia05_header.updated_at), startX + labelWidth + colonWidth + qrSize + 15, y - signatureHeight / 2, valueWidth - qrSize - 15, signatureHeight, font, 9, "left");
+        drawCellText(page, formatDate(data.pdf_sign_date ?? data.ia05_header?.updated_at), startX + labelWidth + colonWidth + qrSize + 15, y - signatureHeight / 2, valueWidth - qrSize - 15, signatureHeight, font, 9, "left");
     }
 
     y -= signatureHeight;
@@ -3293,7 +3293,7 @@ async function drawFeedbackIA05(
             y - signatureHeight + 5,
             qrSize
         );
-        drawCellText(page, formatDate(data.ia05_header.updated_at), startX + labelWidth + colonWidth + qrSize + 15, y - signatureHeight / 2, valueWidth - qrSize - 15, signatureHeight, font, 9, "left");
+        drawCellText(page, formatDate(data.pdf_sign_date ?? data.ia05_header?.updated_at), startX + labelWidth + colonWidth + qrSize + 15, y - signatureHeight / 2, valueWidth - qrSize - 15, signatureHeight, font, 9, "left");
     }
 
     y -= signatureHeight;
@@ -3685,7 +3685,7 @@ async function drawFeedbackAK05(
             qrSize
         );
     }
-    drawCellText(page, formatDate(new Date()), rightX + rightWidth / 2, y - qrSize, rightWidth / 2, rowHeight, fontBold, 9, "center");
+    drawCellText(page, formatDate(data.pdf_sign_date ?? new Date()), rightX + rightWidth / 2, y - qrSize, rightWidth / 2, rowHeight, fontBold, 9, "center");
 
     y -= rowHeight * 2;
 
