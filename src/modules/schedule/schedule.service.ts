@@ -1,5 +1,5 @@
 import { JwtPayload } from 'jsonwebtoken';
-import { NotFoundError } from '../../common/error';
+import { AppError, NotFoundError } from '../../common/error';
 import { db } from '../../config/drizzle';
 import {
     assessment as assessmentTable,
@@ -24,7 +24,7 @@ import {
     assessment,
 } from '../../../drizzle/schema';
 import { and, between, eq, gte, inArray, lte } from 'drizzle-orm';
-import { ActiveScheduleResponse, DetailResponse, LetterAssignmentRequest, ScheduleRequest, ScheduleResponse, updateScheduleRequest } from './schedule.type';
+import { ActiveScheduleResponse, DetailResponse, LetterAssignmentRequest, ScheduleDetailRequest, ScheduleRequest, ScheduleResponse, updateScheduleRequest } from './schedule.type';
 import { PDFDocument, PDFFont, PDFPage, RGB, StandardFonts, drawLine, drawRectangle, rgb } from "pdf-lib";
 import { embedQrCode, kopSurat } from "../../helper/pdfAssets.helper";
 import { drawParagraph, drawMixedParagraph, loadAndEmbedImage, drawField } from "../../helper/pdfDraw.helper";
@@ -75,43 +75,83 @@ export class ScheduleService {
             throw new NotFoundError('Schedule');
         }
 
+        if (data.schedule_details) {
+            await validateScheduleDetails(data.schedule_details);
+        }
+
         await db.transaction(async (tx) => {
-            // Update schedule main fields
             await tx.update(scheduleTable).set({
                 start_date: new Date(data.start_date),
                 end_date: new Date(data.end_date),
             }).where(eq(scheduleTable.id, id));
 
-            // If details not provided, skip details handling
             if (!data.schedule_details) return;
 
-            // Fetch existing details for this schedule
             const existingDetails = await tx.select().from(scheduleDetailTable).where(eq(scheduleDetailTable.schedule_id, id));
-            const existingIds = new Set(existingDetails.map(d => d.id));
+            const existingById = new Map(existingDetails.map(d => [d.id, d]));
 
-            const incomingIds: number[] = [];
+            const incomingIds = new Set<number>();
+            const transitions: Array<{ oldAssessorId: number; newAssessorId: number }> = [];
+
             for (const det of data.schedule_details) {
-                if (det.id && existingIds.has(det.id)) {
-                    // Update existing detail
+                if (!det.id || !existingById.has(det.id)) continue;
+                incomingIds.add(det.id);
+                const prev = existingById.get(det.id)!;
+                const newAssessorId = Number(det.assessor_id);
+                if (prev.assessor_id !== newAssessorId) {
+                    transitions.push({ oldAssessorId: prev.assessor_id, newAssessorId });
+                }
+            }
+
+            // Snapshot affected result IDs before mutating so swaps (A <-> B) cannot collide
+            const resultMigrations: Array<{ newAssessorId: number; resultIds: number[] }> = [];
+            for (const { oldAssessorId, newAssessorId } of transitions) {
+                const rows = await tx.select({ id: resultTable.id })
+                    .from(resultTable)
+                    .where(and(eq(resultTable.schedule_id, id), eq(resultTable.assessor_id, oldAssessorId)));
+                if (rows.length > 0) {
+                    resultMigrations.push({ newAssessorId, resultIds: rows.map(r => r.id) });
+                }
+            }
+
+            const detailsToRemove = existingDetails.filter(d => !incomingIds.has(d.id));
+            const survivingAssessorIds = new Set(data.schedule_details.map(d => Number(d.assessor_id)));
+            for (const rem of detailsToRemove) {
+                if (survivingAssessorIds.has(rem.assessor_id)) continue;
+                const linked = await tx.select({ id: resultTable.id })
+                    .from(resultTable)
+                    .where(and(eq(resultTable.schedule_id, id), eq(resultTable.assessor_id, rem.assessor_id)))
+                    .limit(1);
+                if (linked.length > 0) {
+                    throw new AppError(
+                        'Tidak dapat menghapus asesor yang masih memiliki peserta/hasil asesmen. Ubah asesor pada baris yang ada alih-alih menghapusnya.',
+                        400
+                    );
+                }
+            }
+
+            for (const det of data.schedule_details) {
+                const newAssessorId = Number(det.assessor_id);
+                if (det.id && existingById.has(det.id)) {
                     await tx.update(scheduleDetailTable).set({
-                        assessor_id: det.assessor_id,
+                        assessor_id: newAssessorId,
                         location: det.location,
                     }).where(eq(scheduleDetailTable.id, det.id));
-                    incomingIds.push(det.id);
                 } else {
-                    // Insert new detail
                     await tx.insert(scheduleDetailTable).values({
                         schedule_id: id,
-                        assessor_id: det.assessor_id,
+                        assessor_id: newAssessorId,
                         location: det.location,
                     });
                 }
             }
 
-            // Delete details that exist but not present in incoming payload
-            const idsToRemove = existingDetails.map(d => d.id).filter(idVal => !incomingIds.includes(idVal));
-            if (idsToRemove.length > 0) {
-                await tx.delete(scheduleDetailTable).where(inArray(scheduleDetailTable.id, idsToRemove));
+            for (const { newAssessorId, resultIds } of resultMigrations) {
+                await tx.update(resultTable).set({ assessor_id: newAssessorId }).where(inArray(resultTable.id, resultIds));
+            }
+
+            if (detailsToRemove.length > 0) {
+                await tx.delete(scheduleDetailTable).where(inArray(scheduleDetailTable.id, detailsToRemove.map(d => d.id)));
             }
         });
 
@@ -798,4 +838,21 @@ async function buildActiveScheduleResponse(result: any, assessee_id: number): Pr
             location: detail.location,
         },
     };
+}
+
+/** Validate schedule details contain valid, non-duplicate, existing assessor IDs. */
+async function validateScheduleDetails(details: ScheduleDetailRequest[]): Promise<void> {
+    const incomingAssessorIds = details.map(det => Number(det.assessor_id));
+    if (incomingAssessorIds.some(assessorId => !assessorId || Number.isNaN(assessorId))) {
+        throw new AppError('Semua detail jadwal wajib memiliki assessor_id yang valid', 400);
+    }
+    if (new Set(incomingAssessorIds).size !== incomingAssessorIds.length) {
+        throw new AppError('Satu asesor tidak dapat didaftarkan lebih dari satu kali dalam jadwal yang sama', 400);
+    }
+    const existingAssessors = incomingAssessorIds.length
+        ? await db.select({ id: assessorTable.id }).from(assessorTable).where(inArray(assessorTable.id, incomingAssessorIds))
+        : [];
+    if (existingAssessors.length !== incomingAssessorIds.length) {
+        throw new NotFoundError('Assessor');
+    }
 }
