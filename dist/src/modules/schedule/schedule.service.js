@@ -57,41 +57,74 @@ class ScheduleService {
             if (!existing) {
                 throw new error_1.NotFoundError('Schedule');
             }
+            if (data.schedule_details) {
+                yield validateScheduleDetails(data.schedule_details);
+            }
             yield drizzle_1.db.transaction((tx) => __awaiter(this, void 0, void 0, function* () {
-                // Update schedule main fields
                 yield tx.update(schema_1.assessmentSchedule).set({
                     start_date: new Date(data.start_date),
                     end_date: new Date(data.end_date),
                 }).where((0, drizzle_orm_1.eq)(schema_1.assessmentSchedule.id, id));
-                // If details not provided, skip details handling
                 if (!data.schedule_details)
                     return;
-                // Fetch existing details for this schedule
                 const existingDetails = yield tx.select().from(schema_1.scheduleDetail).where((0, drizzle_orm_1.eq)(schema_1.scheduleDetail.schedule_id, id));
-                const existingIds = new Set(existingDetails.map(d => d.id));
-                const incomingIds = [];
+                const existingById = new Map(existingDetails.map(d => [d.id, d]));
+                const incomingIds = new Set();
+                const transitions = [];
                 for (const det of data.schedule_details) {
-                    if (det.id && existingIds.has(det.id)) {
-                        // Update existing detail
+                    if (!det.id || !existingById.has(det.id))
+                        continue;
+                    incomingIds.add(det.id);
+                    const prev = existingById.get(det.id);
+                    const newAssessorId = Number(det.assessor_id);
+                    if (prev.assessor_id !== newAssessorId) {
+                        transitions.push({ oldAssessorId: prev.assessor_id, newAssessorId });
+                    }
+                }
+                // Snapshot affected result IDs before mutating so swaps (A <-> B) cannot collide
+                const resultMigrations = [];
+                for (const { oldAssessorId, newAssessorId } of transitions) {
+                    const rows = yield tx.select({ id: schema_1.result.id })
+                        .from(schema_1.result)
+                        .where((0, drizzle_orm_1.and)((0, drizzle_orm_1.eq)(schema_1.result.schedule_id, id), (0, drizzle_orm_1.eq)(schema_1.result.assessor_id, oldAssessorId)));
+                    if (rows.length > 0) {
+                        resultMigrations.push({ newAssessorId, resultIds: rows.map(r => r.id) });
+                    }
+                }
+                const detailsToRemove = existingDetails.filter(d => !incomingIds.has(d.id));
+                const survivingAssessorIds = new Set(data.schedule_details.map(d => Number(d.assessor_id)));
+                for (const rem of detailsToRemove) {
+                    if (survivingAssessorIds.has(rem.assessor_id))
+                        continue;
+                    const linked = yield tx.select({ id: schema_1.result.id })
+                        .from(schema_1.result)
+                        .where((0, drizzle_orm_1.and)((0, drizzle_orm_1.eq)(schema_1.result.schedule_id, id), (0, drizzle_orm_1.eq)(schema_1.result.assessor_id, rem.assessor_id)))
+                        .limit(1);
+                    if (linked.length > 0) {
+                        throw new error_1.AppError('Tidak dapat menghapus asesor yang masih memiliki peserta/hasil asesmen. Ubah asesor pada baris yang ada alih-alih menghapusnya.', 400);
+                    }
+                }
+                for (const det of data.schedule_details) {
+                    const newAssessorId = Number(det.assessor_id);
+                    if (det.id && existingById.has(det.id)) {
                         yield tx.update(schema_1.scheduleDetail).set({
-                            assessor_id: det.assessor_id,
+                            assessor_id: newAssessorId,
                             location: det.location,
                         }).where((0, drizzle_orm_1.eq)(schema_1.scheduleDetail.id, det.id));
-                        incomingIds.push(det.id);
                     }
                     else {
-                        // Insert new detail
                         yield tx.insert(schema_1.scheduleDetail).values({
                             schedule_id: id,
-                            assessor_id: det.assessor_id,
+                            assessor_id: newAssessorId,
                             location: det.location,
                         });
                     }
                 }
-                // Delete details that exist but not present in incoming payload
-                const idsToRemove = existingDetails.map(d => d.id).filter(idVal => !incomingIds.includes(idVal));
-                if (idsToRemove.length > 0) {
-                    yield tx.delete(schema_1.scheduleDetail).where((0, drizzle_orm_1.inArray)(schema_1.scheduleDetail.id, idsToRemove));
+                for (const { newAssessorId, resultIds } of resultMigrations) {
+                    yield tx.update(schema_1.result).set({ assessor_id: newAssessorId }).where((0, drizzle_orm_1.inArray)(schema_1.result.id, resultIds));
+                }
+                if (detailsToRemove.length > 0) {
+                    yield tx.delete(schema_1.scheduleDetail).where((0, drizzle_orm_1.inArray)(schema_1.scheduleDetail.id, detailsToRemove.map(d => d.id)));
                 }
             }));
             const schedule = yield drizzle_1.db.query.assessmentSchedule.findFirst({ where: (0, drizzle_orm_1.eq)(schema_1.assessmentSchedule.id, id) });
@@ -677,5 +710,23 @@ function buildActiveScheduleResponse(result, assessee_id) {
                 location: detail.location,
             },
         };
+    });
+}
+/** Validate schedule details contain valid, non-duplicate, existing assessor IDs. */
+function validateScheduleDetails(details) {
+    return __awaiter(this, void 0, void 0, function* () {
+        const incomingAssessorIds = details.map(det => Number(det.assessor_id));
+        if (incomingAssessorIds.some(assessorId => !assessorId || Number.isNaN(assessorId))) {
+            throw new error_1.AppError('Semua detail jadwal wajib memiliki assessor_id yang valid', 400);
+        }
+        if (new Set(incomingAssessorIds).size !== incomingAssessorIds.length) {
+            throw new error_1.AppError('Satu asesor tidak dapat didaftarkan lebih dari satu kali dalam jadwal yang sama', 400);
+        }
+        const existingAssessors = incomingAssessorIds.length
+            ? yield drizzle_1.db.select({ id: schema_1.assessor.id }).from(schema_1.assessor).where((0, drizzle_orm_1.inArray)(schema_1.assessor.id, incomingAssessorIds))
+            : [];
+        if (existingAssessors.length !== incomingAssessorIds.length) {
+            throw new error_1.NotFoundError('Assessor');
+        }
     });
 }
