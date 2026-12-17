@@ -248,32 +248,26 @@ export class ScheduleService {
                 const resultAK02 = headers.AK02;
                 const resultAK05 = headers.AK05;
 
-                // Penentuan status
                 let status: string = "On Going";
-                // if (resultAPL02 && !resultAPL02.is_continue && resultAPL02.approved_assessor && resultAPL02.approved_assessee) status = "Not Competent";
-                // if (resultIA01 && !resultIA01.is_competent && resultIA01.approved_assessor && resultIA01.approved_assessee) status = "Not Competent";
-                if (
-                    (resultAPL02 && resultAPL02.is_continue && resultAPL02.approved_assessor && resultAPL02.approved_assessee) &&
-                    (resultIA01 && resultIA01.is_competent && resultIA01.approved_assessor && resultIA01.approved_assessee) &&
+                const allFormsApproved =
+                    (resultAPL02 && resultAPL02.approved_assessor && resultAPL02.approved_assessee) &&
+                    (resultIA01 && resultIA01.approved_assessor && resultIA01.approved_assessee) &&
                     (resultIA02 && resultIA02.approved_assessor && resultIA02.approved_assessee) &&
                     (resultIA03 && resultIA03.approved_assessor && resultIA03.approved_assessee) &&
                     (resultIA05 ? (resultIA05.approved_assessor && resultIA05.approved_assessee) : true) &&
                     (resultAK01 && resultAK01.approved_assessor && resultAK01.approved_assessee) &&
                     (resultAK02 && resultAK02.approved_assessor && resultAK02.approved_assessee) &&
-                    (resultAK05 && resultAK05.approved_assessor) &&
-                    !resultAK05.is_competent && !r.is_competent
-                ) status = "Not Competent";
-                if (
-                    (resultAPL02 && resultAPL02.is_continue && resultAPL02.approved_assessor && resultAPL02.approved_assessee) &&
-                    (resultIA01 && resultIA01.is_competent && resultIA01.approved_assessor && resultIA01.approved_assessee) &&
-                    (resultIA02 && resultIA02.approved_assessor && resultIA02.approved_assessee) &&
-                    (resultIA03 && resultIA03.approved_assessor && resultIA03.approved_assessee) &&
-                    (resultIA05 ? (resultIA05.approved_assessor && resultIA05.approved_assessee && resultIA05.is_achieved) : true) &&
-                    (resultAK01 && resultAK01.approved_assessor && resultAK01.approved_assessee) &&
-                    (resultAK02 && resultAK02.approved_assessor && resultAK02.approved_assessee) &&
-                    (resultAK05 && resultAK05.approved_assessor && resultAK05.is_competent) &&
-                    r.is_competent
-                ) status = "Competent";
+                    (resultAK05 && resultAK05.approved_assessor);
+
+                if (allFormsApproved) {
+                    const isCompetentAll =
+                        resultAPL02.is_continue &&
+                        resultIA01.is_competent &&
+                        (resultIA05 ? resultIA05.is_achieved : true) &&
+                        resultAK05.is_competent &&
+                        r.is_competent;
+                    status = isCompetentAll ? "Competent" : "Not Competent";
+                }
                 try {
                     var detail = await buildActiveScheduleResponse(schedule, assessee.id);
                     results.push({ status, detail});
