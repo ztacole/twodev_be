@@ -53,10 +53,11 @@ function formatDayAndDate(date) {
 }
 function resolvePdfDates(resultId_1, options_1, source_1) {
     return __awaiter(this, arguments, void 0, function* (resultId, options, source, isPreAssessment = false) {
-        var _a, _b, _c, _d, _e, _f, _g, _h, _j, _k, _l, _m, _o, _p, _q, _r, _s;
+        var _a, _b, _c, _d, _e, _f, _g, _h, _j, _k, _l, _m, _o, _p, _q, _r, _s, _t, _u, _v;
         let scheduleStart = toValidDate((_a = source === null || source === void 0 ? void 0 : source.schedule) === null || _a === void 0 ? void 0 : _a.start_date);
         let scheduleEnd = toValidDate((_b = source === null || source === void 0 ? void 0 : source.schedule) === null || _b === void 0 ? void 0 : _b.end_date);
-        if (!scheduleStart || !scheduleEnd) {
+        let assessmentId = (_d = (_c = source === null || source === void 0 ? void 0 : source.schedule) === null || _c === void 0 ? void 0 : _c.assessment_id) !== null && _d !== void 0 ? _d : null;
+        if (!scheduleStart || !scheduleEnd || (isPreAssessment && !assessmentId)) {
             const resultRow = yield drizzle_1.db.query.result.findFirst({
                 where: (0, drizzle_orm_1.eq)(schema_1.result.id, resultId),
                 columns: { schedule_id: true },
@@ -64,29 +65,44 @@ function resolvePdfDates(resultId_1, options_1, source_1) {
             if (resultRow === null || resultRow === void 0 ? void 0 : resultRow.schedule_id) {
                 const sched = yield drizzle_1.db.query.assessmentSchedule.findFirst({
                     where: (0, drizzle_orm_1.eq)(schema_1.assessmentSchedule.id, resultRow.schedule_id),
-                    columns: { start_date: true, end_date: true },
+                    columns: { start_date: true, end_date: true, assessment_id: true },
                 });
                 scheduleStart = scheduleStart !== null && scheduleStart !== void 0 ? scheduleStart : toValidDate(sched === null || sched === void 0 ? void 0 : sched.start_date);
                 scheduleEnd = scheduleEnd !== null && scheduleEnd !== void 0 ? scheduleEnd : toValidDate(sched === null || sched === void 0 ? void 0 : sched.end_date);
+                assessmentId = (_e = assessmentId !== null && assessmentId !== void 0 ? assessmentId : sched === null || sched === void 0 ? void 0 : sched.assessment_id) !== null && _e !== void 0 ? _e : null;
             }
         }
         const fallbackStart = toValidDate(source === null || source === void 0 ? void 0 : source.created_at);
-        const fallbackEnd = (_c = toValidDate(source === null || source === void 0 ? void 0 : source.updated_at)) !== null && _c !== void 0 ? _c : fallbackStart;
+        const fallbackEnd = (_f = toValidDate(source === null || source === void 0 ? void 0 : source.updated_at)) !== null && _f !== void 0 ? _f : fallbackStart;
         const customDate = parseDateOverride(options === null || options === void 0 ? void 0 : options.date);
         const customStart = parseDateOverride(options === null || options === void 0 ? void 0 : options.start_date);
         const customEnd = parseDateOverride(options === null || options === void 0 ? void 0 : options.end_date);
         if (isPreAssessment) {
-            const startDate = (_d = customStart !== null && customStart !== void 0 ? customStart : scheduleStart) !== null && _d !== void 0 ? _d : fallbackStart;
-            const endDate = (_f = (_e = customEnd !== null && customEnd !== void 0 ? customEnd : scheduleEnd) !== null && _e !== void 0 ? _e : startDate) !== null && _f !== void 0 ? _f : fallbackEnd;
-            const preDefault = (_g = subtractDays(startDate, 1)) !== null && _g !== void 0 ? _g : fallbackStart;
+            const startDate = (_g = customStart !== null && customStart !== void 0 ? customStart : scheduleStart) !== null && _g !== void 0 ? _g : fallbackStart;
+            const endDate = (_j = (_h = customEnd !== null && customEnd !== void 0 ? customEnd : scheduleEnd) !== null && _h !== void 0 ? _h : startDate) !== null && _j !== void 0 ? _j : fallbackEnd;
+            let preBaseStart = startDate;
+            if (!customDate && !customStart && scheduleStart && assessmentId) {
+                const windowStart = subtractDays(scheduleStart, 7);
+                const batchSchedules = yield drizzle_1.db
+                    .select({ start_date: schema_1.assessmentSchedule.start_date })
+                    .from(schema_1.assessmentSchedule)
+                    .where((0, drizzle_orm_1.and)((0, drizzle_orm_1.eq)(schema_1.assessmentSchedule.assessment_id, assessmentId), (0, drizzle_orm_1.gte)(schema_1.assessmentSchedule.start_date, windowStart), (0, drizzle_orm_1.lte)(schema_1.assessmentSchedule.start_date, scheduleStart)));
+                for (const row of batchSchedules) {
+                    const d = toValidDate(row.start_date);
+                    if (d && (!preBaseStart || d.getTime() < preBaseStart.getTime())) {
+                        preBaseStart = d;
+                    }
+                }
+            }
+            const preDefault = (_k = subtractDays(preBaseStart, 1)) !== null && _k !== void 0 ? _k : fallbackStart;
             const docDate = customDate !== null && customDate !== void 0 ? customDate : preDefault;
             const signDate = customDate !== null && customDate !== void 0 ? customDate : preDefault;
             return { docDate, signDate, startDate, endDate };
         }
-        const startDate = (_j = (_h = customStart !== null && customStart !== void 0 ? customStart : customDate) !== null && _h !== void 0 ? _h : scheduleStart) !== null && _j !== void 0 ? _j : fallbackStart;
-        const endDate = (_m = (_l = (_k = customEnd !== null && customEnd !== void 0 ? customEnd : customDate) !== null && _k !== void 0 ? _k : scheduleEnd) !== null && _l !== void 0 ? _l : startDate) !== null && _m !== void 0 ? _m : fallbackEnd;
-        const docDate = (_p = (_o = customDate !== null && customDate !== void 0 ? customDate : customStart) !== null && _o !== void 0 ? _o : scheduleStart) !== null && _p !== void 0 ? _p : fallbackStart;
-        const signDate = (_s = (_r = (_q = customDate !== null && customDate !== void 0 ? customDate : customEnd) !== null && _q !== void 0 ? _q : scheduleEnd) !== null && _r !== void 0 ? _r : docDate) !== null && _s !== void 0 ? _s : fallbackEnd;
+        const startDate = (_m = (_l = customStart !== null && customStart !== void 0 ? customStart : customDate) !== null && _l !== void 0 ? _l : scheduleStart) !== null && _m !== void 0 ? _m : fallbackStart;
+        const endDate = (_q = (_p = (_o = customEnd !== null && customEnd !== void 0 ? customEnd : customDate) !== null && _o !== void 0 ? _o : scheduleEnd) !== null && _p !== void 0 ? _p : startDate) !== null && _q !== void 0 ? _q : fallbackEnd;
+        const docDate = (_s = (_r = customDate !== null && customDate !== void 0 ? customDate : customStart) !== null && _r !== void 0 ? _r : scheduleStart) !== null && _s !== void 0 ? _s : fallbackStart;
+        const signDate = (_v = (_u = (_t = customDate !== null && customDate !== void 0 ? customDate : customEnd) !== null && _t !== void 0 ? _t : scheduleEnd) !== null && _u !== void 0 ? _u : docDate) !== null && _v !== void 0 ? _v : fallbackEnd;
         return { docDate, signDate, startDate, endDate };
     });
 }

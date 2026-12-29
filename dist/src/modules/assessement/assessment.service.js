@@ -1247,6 +1247,10 @@ class AssessmentService {
                 assessment: {
                     id: assessment.id,
                     code: assessment.code,
+                    occupation: {
+                        id: occupation.id,
+                        name: occupation.name,
+                    },
                     tuk: tuk,
                     schedule: {
                         id: schedule.id,
@@ -1398,7 +1402,7 @@ class AssessmentService {
     }
     static generateRecaptPDF(assessment) {
         return __awaiter(this, void 0, void 0, function* () {
-            var _a;
+            var _a, _b;
             const schedule = assessment.schedule;
             // Format date
             const start = new Date(schedule.start_date);
@@ -1496,8 +1500,27 @@ class AssessmentService {
                 height: rowHeight * 3 - 22,
                 color: headerColor, borderColor: (0, pdf_lib_1.rgb)(0, 0, 0), borderWidth: 1
             });
-            page.drawText("REKOMENDASI", { x: x + (colWidths[2] + colWidths[3]) / 2 - 45, y: tableTop - 5, size: fontSizeSmall, font: fontBold });
-            page.drawText("ASISTEN PEMROGRAMAN JUNIOR", { x: x + 15, y: tableTop - rowHeight + 7, size: fontSizeSmall, font: fontBold });
+            const recColWidth = colWidths[2] + colWidths[3];
+            const recTitle = "REKOMENDASI";
+            const recTitleWidth = fontBold.widthOfTextAtSize(recTitle, fontSizeSmall);
+            page.drawText(recTitle, {
+                x: x + (recColWidth - recTitleWidth) / 2,
+                y: tableTop - 5,
+                size: fontSizeSmall,
+                font: fontBold,
+            });
+            const occupationTitle = (((_a = assessment.occupation) === null || _a === void 0 ? void 0 : _a.name) || "OKUPASI").toUpperCase();
+            let occFontSize = fontSizeSmall;
+            while (occFontSize > 8 && fontBold.widthOfTextAtSize(occupationTitle, occFontSize) > recColWidth - 10) {
+                occFontSize -= 0.5;
+            }
+            const occWidth = fontBold.widthOfTextAtSize(occupationTitle, occFontSize);
+            page.drawText(occupationTitle, {
+                x: x + (recColWidth - occWidth) / 2,
+                y: tableTop - rowHeight + 7,
+                size: occFontSize,
+                font: fontBold,
+            });
             // Subkolom K
             page.drawRectangle({
                 x, y: tableTop - rowHeight * 2,
@@ -1618,7 +1641,7 @@ class AssessmentService {
             (0, pdfDraw_helper_1.drawParagraph)(page, `${assessor_name}`, signatureX, signatureY - 15, font, fontSizeSmall, "right");
             signatureY -= 20;
             const signatureNameLength = font.widthOfTextAtSize(assessor_name, fontSizeSmall);
-            yield (0, helper_1.drawSignatureOrQR)(pdfDoc, page, (_a = assessment.schedule.assessor) === null || _a === void 0 ? void 0 : _a.signature, (0, hashids_1.getAssessorUrl)(assessment.schedule.assessor.id), page.getWidth() - signatureWidth * 2 - (signatureNameLength / 2) + (signatureWidth / 2) + 9, signatureY - signatureWidth, signatureWidth);
+            yield (0, helper_1.drawSignatureOrQR)(pdfDoc, page, (_b = assessment.schedule.assessor) === null || _b === void 0 ? void 0 : _b.signature, (0, hashids_1.getAssessorUrl)(assessment.schedule.assessor.id), page.getWidth() - signatureWidth * 2 - (signatureNameLength / 2) + (signatureWidth / 2) + 9, signatureY - signatureWidth, signatureWidth);
             const pdfBytes = yield pdfDoc.save();
             return pdfBytes;
         });

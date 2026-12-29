@@ -1363,6 +1363,10 @@ export class AssessmentService {
             assessment: {
                 id: assessment.id,
                 code: assessment.code,
+                occupation: {
+                    id: occupation.id,
+                    name: occupation.name,
+                },
                 tuk: tuk,
                 schedule: {
                     id: schedule.id,
@@ -1631,8 +1635,28 @@ export class AssessmentService {
             height: rowHeight * 3 - 22,
             color: headerColor, borderColor: rgb(0, 0, 0), borderWidth: 1
         });
-        page.drawText("REKOMENDASI", { x: x + (colWidths[2] + colWidths[3]) / 2 - 45, y: tableTop - 5, size: fontSizeSmall, font: fontBold });
-        page.drawText("ASISTEN PEMROGRAMAN JUNIOR", { x: x + 15, y: tableTop - rowHeight + 7, size: fontSizeSmall, font: fontBold });
+        const recColWidth = colWidths[2] + colWidths[3];
+        const recTitle = "REKOMENDASI";
+        const recTitleWidth = fontBold.widthOfTextAtSize(recTitle, fontSizeSmall);
+        page.drawText(recTitle, {
+            x: x + (recColWidth - recTitleWidth) / 2,
+            y: tableTop - 5,
+            size: fontSizeSmall,
+            font: fontBold,
+        });
+
+        const occupationTitle = (assessment.occupation?.name || "OKUPASI").toUpperCase();
+        let occFontSize = fontSizeSmall;
+        while (occFontSize > 8 && fontBold.widthOfTextAtSize(occupationTitle, occFontSize) > recColWidth - 10) {
+            occFontSize -= 0.5;
+        }
+        const occWidth = fontBold.widthOfTextAtSize(occupationTitle, occFontSize);
+        page.drawText(occupationTitle, {
+            x: x + (recColWidth - occWidth) / 2,
+            y: tableTop - rowHeight + 7,
+            size: occFontSize,
+            font: fontBold,
+        });
         
         // Subkolom K
         page.drawRectangle({
