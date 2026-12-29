@@ -489,7 +489,7 @@ class ResultPdfService {
             const endDate = formatDayAndDate(pdfDates.endDate);
             const scheduleData = [
                 ["Hari / Tanggal", ":", `${startDate} s.d. ${endDate}`],
-                ["Waktu", ":", "Pukul 07.00 s.d. 17.00 WIB"],
+                ["Waktu", ":", "Pukul 07.00 s.d. 15.00 WIB"],
                 ["TUK", ":", (_m = resultDetails === null || resultDetails === void 0 ? void 0 : resultDetails.tuk) !== null && _m !== void 0 ? _m : "-"],
             ];
             // Header "Pelaksanaan asesmen disepakati pada"
