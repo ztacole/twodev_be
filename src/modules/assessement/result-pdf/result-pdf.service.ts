@@ -675,7 +675,7 @@ export class ResultPdfService {
 
         const scheduleData = [
             ["Hari / Tanggal", ":", `${startDate} s.d. ${endDate}`],
-            ["Waktu", ":", "Pukul 07.00 s.d. 17.00 WIB"],
+            ["Waktu", ":", "Pukul 07.00 s.d. 15.00 WIB"],
             ["TUK", ":", resultDetails?.tuk ?? "-"],
         ];
 
