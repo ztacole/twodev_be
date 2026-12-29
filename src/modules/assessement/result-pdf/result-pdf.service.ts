@@ -20,7 +20,7 @@ import { AK03Service } from "../ak-03/ak-03.service";
 import { IAO2Service } from "../ia-02/ia-02.service";
 import { db } from "../../../config/drizzle";
 import { result as resultTable, assessmentSchedule } from "../../../../drizzle/schema";
-import { eq } from "drizzle-orm";
+import { and, eq, gte, lte } from "drizzle-orm";
 
 export interface PdfDateOptions {
     date?: string;
@@ -71,8 +71,9 @@ async function resolvePdfDates(
 ): Promise<ResolvedPdfDates> {
     let scheduleStart = toValidDate(source?.schedule?.start_date);
     let scheduleEnd = toValidDate(source?.schedule?.end_date);
+    let assessmentId: number | null = (source?.schedule as any)?.assessment_id ?? null;
 
-    if (!scheduleStart || !scheduleEnd) {
+    if (!scheduleStart || !scheduleEnd || (isPreAssessment && !assessmentId)) {
         const resultRow = await db.query.result.findFirst({
             where: eq(resultTable.id, resultId),
             columns: { schedule_id: true },
@@ -80,10 +81,11 @@ async function resolvePdfDates(
         if (resultRow?.schedule_id) {
             const sched = await db.query.assessmentSchedule.findFirst({
                 where: eq(assessmentSchedule.id, resultRow.schedule_id),
-                columns: { start_date: true, end_date: true },
+                columns: { start_date: true, end_date: true, assessment_id: true },
             });
             scheduleStart = scheduleStart ?? toValidDate(sched?.start_date);
             scheduleEnd = scheduleEnd ?? toValidDate(sched?.end_date);
+            assessmentId = assessmentId ?? sched?.assessment_id ?? null;
         }
     }
 
@@ -97,7 +99,27 @@ async function resolvePdfDates(
     if (isPreAssessment) {
         const startDate = customStart ?? scheduleStart ?? fallbackStart;
         const endDate = customEnd ?? scheduleEnd ?? startDate ?? fallbackEnd;
-        const preDefault = subtractDays(startDate, 1) ?? fallbackStart;
+        let preBaseStart = startDate;
+
+        if (!customDate && !customStart && scheduleStart && assessmentId) {
+            const windowStart = subtractDays(scheduleStart, 7)!;
+            const batchSchedules = await db
+                .select({ start_date: assessmentSchedule.start_date })
+                .from(assessmentSchedule)
+                .where(and(
+                    eq(assessmentSchedule.assessment_id, assessmentId),
+                    gte(assessmentSchedule.start_date, windowStart),
+                    lte(assessmentSchedule.start_date, scheduleStart),
+                ));
+            for (const row of batchSchedules) {
+                const d = toValidDate(row.start_date);
+                if (d && (!preBaseStart || d.getTime() < preBaseStart.getTime())) {
+                    preBaseStart = d;
+                }
+            }
+        }
+
+        const preDefault = subtractDays(preBaseStart, 1) ?? fallbackStart;
         const docDate = customDate ?? preDefault;
         const signDate = customDate ?? preDefault;
         return { docDate, signDate, startDate, endDate };
